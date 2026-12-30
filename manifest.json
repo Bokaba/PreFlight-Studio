@@ -1,0 +1,26 @@
+{
+  "name": "PreFlight Studio v3.4.6",
+  "short_name": "PF Studio",
+  "id": "./",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#060b12",
+  "theme_color": "#00e5ff",
+  "description": "Standalone PWA prepress studio with unified GCR-UCR CMYK separation, valid TIFF RATIONAL DPI tags, non-destructive alpha mask, and fringe decontamination.",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%23060b12'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%2300e5ff' font-family='sans-serif' font-size='78' font-weight='700'%3EPF%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%23060b12'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%2300e5ff' font-family='sans-serif' font-size='210' font-weight='700'%3EPF%3C/text%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

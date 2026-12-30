@@ -1,0 +1,1789 @@
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="theme-color" content="#060b12" />
+  <title>PreFlight Studio v3.4.6</title>
+  <style>
+    :root {
+      --bg: #060b12;
+      --panel: #0b1520;
+      --panel2: #0f1d2c;
+      --line: #1b344a;
+      --line-soft: #132536;
+      --ink: #eaf6ff;
+      --muted: #8cb0cc;
+      --accent: #00e5ff;
+      --accent-dim: rgba(0, 229, 255, 0.14);
+      --warn: #fbbf24;
+      --dock-w: min(46vw, 320px);
+      --dock-h: 44vh;
+      --splash-copy-offset: calc(113px + env(safe-area-inset-bottom, 0px));
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      overflow: hidden; background: var(--bg); color: var(--ink);
+      font: 12px/1.35 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    button, input, select { font: inherit; color: inherit; }
+
+    .neon-ico {
+      width: 15px; height: 15px; display: block; flex-shrink: 0;
+      stroke: currentColor; fill: none; stroke-width: 1.75;
+      stroke-linecap: round; stroke-linejoin: round;
+      filter: drop-shadow(0 0 4px rgba(0, 229, 255, 0.35));
+    }
+
+    /* AUTO-BOOTING 3D HOLOGRAPHIC SPLASH (NO ENTER/SKIP BUTTONS) */
+    #splash {
+      position: fixed; inset: 0; z-index: 9999;
+      display: grid; place-items: center;
+      padding: 14px 14px calc(136px + env(safe-area-inset-bottom, 0px));
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #0b2438 0%, var(--bg) 68%, #03070c 100%);
+      transition: opacity 0.24s ease;
+    }
+    #splash.hidden { display: none !important; opacity: 0; pointer-events: none; }
+    #splash3dCanvas {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      display: block; pointer-events: none; z-index: 0;
+    }
+    .splash-card {
+      position: relative; z-index: 1;
+      width: min(100%, 415px);
+      max-height: calc(100dvh - 168px - env(safe-area-inset-bottom, 0px));
+      overflow-y: auto;
+      background: rgba(7, 16, 26, 0.88);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(0, 229, 255, 0.45);
+      border-radius: 18px; padding: 14px;
+      box-shadow: 0 0 36px rgba(0, 229, 255, 0.16), inset 0 0 24px rgba(0, 229, 255, 0.08);
+      display: grid; gap: 10px;
+    }
+    .hud-top-grid { display: grid; grid-template-columns: 0.92fr 1.08fr; gap: 8px; }
+    .hud-chip {
+      border: 1px solid rgba(0, 229, 255, 0.28); border-radius: 12px; padding: 8px 10px;
+      background: rgba(6, 12, 18, 0.84); display: flex; flex-direction: column; gap: 3px; min-width: 0;
+    }
+    .hud-chip-title {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 10px; font-weight: 800; letter-spacing: 0.8px; color: var(--accent); text-transform: uppercase;
+    }
+    .hud-pill-led { width: 6px; height: 18px; border-radius: 999px; background: var(--accent); box-shadow: 0 0 10px var(--accent); flex-shrink: 0; }
+    .hud-loc-meta { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hud-loc-place { font-size: 11px; font-weight: 700; color: var(--ink); line-height: 1.2; }
+    .hud-weather-pill {
+      align-self: flex-start; margin-top: 2px; padding: 1px 8px; border-radius: 999px;
+      border: 1px solid rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.12);
+      color: #fde68a; font-size: 10px; font-weight: 700;
+    }
+    .splash-hero {
+      position: relative; border: 1px solid rgba(0, 229, 255, 0.26); border-radius: 14px;
+      padding: 18px 14px 16px; text-align: center;
+      background: radial-gradient(circle at 50% 35%, rgba(0, 229, 255, 0.12), rgba(6, 11, 18, 0.92) 72%);
+    }
+    .hud-bracket { position: absolute; width: 18px; height: 18px; pointer-events: none; border-color: var(--accent); border-style: solid; border-width: 0; }
+    .hud-bracket.tl { top: -1px; left: -1px; border-top-width: 3px; border-left-width: 3px; border-top-left-radius: 10px; }
+    .hud-bracket.tr { top: -1px; right: -1px; border-top-width: 3px; border-right-width: 3px; border-top-right-radius: 10px; border-color: #60a5fa; }
+    .hud-bracket.bl { bottom: -1px; left: -1px; border-bottom-width: 3px; border-left-width: 3px; border-bottom-left-radius: 10px; border-color: #38bdf8; }
+    .hud-bracket.br { bottom: -1px; right: -1px; border-bottom-width: 3px; border-right-width: 3px; border-bottom-right-radius: 10px; border-color: var(--warn); }
+    .hud-kicker { font-size: 10px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
+    .splash-title {
+      font-size: 27px; font-weight: 900; letter-spacing: 2.2px; margin: 6px 0 8px;
+      color: #f0f9ff; text-shadow: 0 0 18px rgba(0, 229, 255, 0.35);
+    }
+    .splash-title sup { font-size: 10px; letter-spacing: 0; color: var(--accent); margin-left: 2px; vertical-align: super; }
+    .splash-ver-row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+    .splash-ver { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); background: var(--accent-dim); font-size: 11px; font-weight: 700; }
+    .splash-sub { font-size: 10px; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
+    .hud-boot-box { border: 1px solid rgba(0, 229, 255, 0.24); border-radius: 12px; padding: 9px 11px; background: rgba(6, 12, 18, 0.85); display: grid; gap: 6px; }
+    .splash-prog-meta { display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; color: var(--accent); letter-spacing: 0.5px; }
+    .splash-bar { height: 7px; border-radius: 999px; background: #0c1c2c; overflow: hidden; border: 1px solid var(--line-soft); }
+    .splash-bar > i { display: block; height: 100%; width: 11%; background: linear-gradient(90deg, #00e5ff, #34d399); box-shadow: 0 0 10px rgba(0, 229, 255, 0.65); transition: width 0.2s linear; }
+    .hud-boot-sub { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); }
+    .splash-foot { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); padding: 0 2px; }
+
+    .splash-copyright {
+      position: fixed;
+      left: 50%;
+      bottom: var(--splash-copy-offset);
+      transform: translateX(-50%);
+      z-index: 2;
+      pointer-events: none;
+      max-width: calc(100vw - 28px);
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(0, 229, 255, 0.36);
+      background: rgba(6, 12, 18, 0.9);
+      backdrop-filter: blur(8px);
+      color: #fde68a;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+      text-align: center;
+      box-shadow: 0 0 20px rgba(0, 229, 255, 0.16);
+    }
+
+    /* APP SHELL */
+    .app {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+    }
+    .topbar {
+      display: flex; align-items: center; gap: 6px; padding: 6px 8px;
+      background: var(--panel); border-bottom: 1px solid var(--line);
+      flex-wrap: wrap; flex-shrink: 0; z-index: 20;
+    }
+    .brand { display: inline-flex; align-items: center; gap: 6px; margin-right: 2px; }
+    .pf-badge {
+      width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center;
+      background: var(--accent); color: #04131a; font-weight: 900; font-size: 11px;
+    }
+    .ver-pill {
+      padding: 1px 7px; border-radius: 999px; border: 1px solid var(--accent);
+      color: var(--accent); background: var(--accent-dim); font-size: 10px; font-weight: 700;
+    }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 5px 9px; border-radius: 8px; border: 1px solid var(--line);
+      background: var(--panel2); color: var(--ink); cursor: pointer;
+      user-select: none; -webkit-user-select: none; touch-action: manipulation;
+    }
+    .btn:hover { border-color: rgba(0, 229, 255, 0.6); }
+    .btn.primary, .btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+    .btn.icon-only { min-width: 30px; padding: 5px 6px; color: var(--accent); }
+    .btn.dock-btn { min-width: 28px; padding: 5px 6px; color: var(--accent); }
+    .hist-pair { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+    .dock-group { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+    .sep { width: 1px; height: 18px; background: var(--line); margin: 0 2px; }
+
+    @media (orientation: landscape), (min-width: 900px) {
+      :root {
+        --dock-w: min(34vw, 360px);
+        --dock-h: 36vh;
+        --splash-copy-offset: calc(96px + env(safe-area-inset-bottom, 0px));
+      }
+      .topbar { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; gap: 4px; padding: 4px 8px; }
+      .topbar .btn, .brand, .sep, .hist-pair, .dock-group { flex-shrink: 0; white-space: nowrap; }
+      .topbar .btn { padding: 4px 7px; }
+      #splash { padding: 12px 14px calc(120px + env(safe-area-inset-bottom, 0px)); }
+      .splash-card {
+        width: min(92vw, 680px);
+        max-height: calc(100dvh - 144px - env(safe-area-inset-bottom, 0px));
+        padding: 12px 14px; gap: 8px;
+      }
+      .splash-hero { padding: 12px 14px; }
+      .splash-title { font-size: 24px; margin: 4px 0 6px; }
+    }
+
+    /* 2D DOCKING WORKSPACE */
+    .workspace { display: grid; min-height: 0; min-width: 0; position: relative; overflow: hidden; }
+    .workspace.dock-r { grid-template-areas: "stage resizer dock"; grid-template-columns: minmax(0, 1fr) 16px minmax(140px, var(--dock-w)); grid-template-rows: minmax(0, 1fr); }
+    .workspace.dock-l { grid-template-areas: "dock resizer stage"; grid-template-columns: minmax(140px, var(--dock-w)) 16px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+    .workspace.dock-b { grid-template-areas: "stage" "resizer" "dock"; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 16px minmax(120px, var(--dock-h)); }
+    .workspace.dock-t { grid-template-areas: "dock" "resizer" "stage"; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(120px, var(--dock-h)) 16px minmax(0, 1fr); }
+    .workspace.dock-h { grid-template-areas: "stage"; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+    .workspace.dock-h .dock-resizer, .workspace.dock-h .dock-panel { display: none; }
+
+    .stage {
+      grid-area: stage; position: relative; min-width: 0; min-height: 0; overflow: hidden; display: grid; place-items: center;
+      background-color: #091119;
+      background-image: repeating-conic-gradient(#111d2a 0% 25%, #091119 0% 50%);
+      background-size: 16px 16px; touch-action: none;
+    }
+    .stage-hud {
+      position: absolute; top: 8px; left: 8px; z-index: 4; max-width: calc(100% - 16px);
+      padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line);
+      background: rgba(6, 11, 18, 0.82); font-size: clamp(9px, 2.4vw, 10px);
+      color: var(--muted); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .worker-hud { position: absolute; top: 8px; right: 8px; z-index: 4; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); background: rgba(6, 11, 18, 0.86); font-size: 10px; color: var(--accent); pointer-events: none; display: none; }
+    .worker-hud.active { display: block; }
+    .canvas-stack { position: relative; transform-origin: center center; will-change: transform; }
+    #mainCanvas { display: block; max-width: none; border: 1px solid rgba(0, 229, 255, 0.25); image-rendering: auto; }
+    #mainCanvas.bg-removed { border-color: transparent; }
+    #spotOverlayCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; display: none; }
+    #spotOverlayCanvas.show { display: block; }
+
+    .dock-resizer { grid-area: resizer; background: #08121c; border-left: 1px solid var(--line-soft); border-right: 1px solid var(--line-soft); display: grid; place-items: center; touch-action: none; user-select: none; cursor: col-resize; z-index: 12; }
+    .workspace.dock-b .dock-resizer, .workspace.dock-t .dock-resizer { cursor: row-resize; border-left: 0; border-right: 0; border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
+    .dock-resizer::after { content: ""; width: 4px; height: 32px; border-radius: 999px; background: var(--accent); opacity: 0.72; pointer-events: none; }
+    .workspace.dock-b .dock-resizer::after, .workspace.dock-t .dock-resizer::after { width: 36px; height: 4px; }
+
+    .dock-panel { grid-area: dock; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); overflow: hidden; container-type: inline-size; container-name: dock; position: relative; }
+    .dock-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); flex-shrink: 0; min-width: 0; }
+    .dock-title { font-size: clamp(9.5px, 4.5cqi, 11px); font-weight: 800; color: var(--accent); padding: 3px 10px; border-radius: 8px 8px 999px 999px; border: 1px solid var(--line); background: rgba(6, 11, 18, 0.72); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .drawer-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; overscroll-behavior: contain; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+
+    .dock-panel .btn, .dock-panel .sec-head, .dock-panel .ctrl, .dock-panel .chk-row, .dock-panel .audit-row {
+      min-width: 0; max-width: 100%; overflow: hidden; white-space: normal; word-break: break-word; font-size: clamp(8.5px, 4.2cqi, 11px);
+    }
+    .dock-panel .btn { padding: clamp(4px, 2.2cqi, 6px) clamp(5px, 2.6cqi, 8px); line-height: 1.2; }
+
+    .tool-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; flex-shrink: 0; }
+    .tool-tile {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      padding: 7px 4px; border-radius: 8px; border: 1px solid var(--line);
+      background: var(--panel2); color: var(--ink); font-size: clamp(8.5px, 4cqi, 10px);
+      cursor: pointer; min-width: 0; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+    }
+    .tool-tile .neon-ico { color: var(--accent); }
+    .tool-tile.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+
+    /* 6-TAB ICON STRIP */
+    .tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; flex-shrink: 0; position: relative; z-index: 4; }
+    .tab-btn {
+      padding: 6px 2px; border-radius: 8px; border: 1px solid var(--line);
+      background: #08121c; color: var(--accent); cursor: pointer;
+      display: grid; place-items: center; min-width: 0; min-height: 30px;
+      transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+      user-select: none; -webkit-user-select: none; touch-action: manipulation;
+    }
+    .tab-btn svg {
+      width: 16px; height: 16px; display: block;
+      stroke: currentColor; fill: none; stroke-width: 1.75;
+      stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
+      filter: drop-shadow(0 0 4px rgba(0, 229, 255, 0.35));
+    }
+    .tab-btn:hover, .tab-btn:focus-visible { border-color: rgba(0, 229, 255, 0.72); background: rgba(0, 229, 255, 0.09); outline: none; }
+    .tab-btn.active { border-color: var(--accent); color: #67e8f9; background: var(--accent-dim); box-shadow: 0 0 12px rgba(0, 229, 255, 0.25), inset 0 0 8px rgba(0, 229, 255, 0.16); }
+
+    /* NON-BLOCKING 3000ms TOOLTIP POPOVER */
+    .tab-popover {
+      position: fixed; z-index: 850; pointer-events: none;
+      max-width: min(240px, calc(100vw - 24px));
+      padding: 5px 9px; border-radius: 8px;
+      border: 1px solid rgba(0, 229, 255, 0.65);
+      background: rgba(6, 16, 27, 0.96);
+      color: #cffafe; font-size: 10.5px; font-weight: 600; line-height: 1.25;
+      box-shadow: 0 0 16px rgba(0, 229, 255, 0.28);
+      opacity: 0; transform: translateY(3px);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+    .tab-popover.show { opacity: 1; transform: translateY(0); }
+
+    .tab-body { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line-soft); border-radius: 10px; padding: 8px; background: rgba(6, 11, 18, 0.55); min-width: 0; }
+    .tab-body[hidden] { display: none !important; }
+    .sec-head { display: flex; justify-content: space-between; align-items: center; font-weight: 800; color: var(--accent); text-transform: uppercase; gap: 4px; }
+    .sec-actions { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .auto-pill-btn { padding: 2px 6px; border-radius: 999px; border: 1px solid var(--accent); background: var(--accent-dim); color: var(--accent); font-size: 9px; font-weight: 800; cursor: pointer; line-height: 1.1; }
+    .ctrl { display: flex; flex-direction: column; gap: 3px; }
+    .ctrl-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .pill { padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); background: #091522; color: var(--accent); font-size: 10px; font-weight: 700; flex-shrink: 0; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
+    input[type="number"], input[type="text"], select { background: #08121c; border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; font-size: 11px; min-width: 0; width: 100%; }
+    .chk-row { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .chk-row input { accent-color: var(--accent); flex-shrink: 0; }
+    .btn-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+    @container dock (max-width: 175px) { .dock-panel .btn-row { grid-template-columns: minmax(0, 1fr); } }
+    .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.45); vertical-align: middle; }
+    .audit-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; border-bottom: 1px dashed rgba(27, 52, 74, 0.7); padding-bottom: 3px; }
+    .audit-k { color: var(--muted); }
+    .audit-v { color: var(--ink); font-weight: 700; text-align: right; }
+    .audit-v.warn { color: var(--warn); }
+    .size-grid { display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px; align-items: center; }
+    .note-box { font-size: 10px; color: var(--muted); background: rgba(15, 29, 44, 0.75); border: 1px solid var(--line-soft); border-radius: 7px; padding: 6px 7px; }
+
+    #edgeModal { position: fixed; bottom: 44px; right: 14px; z-index: 600; width: min(300px, calc(100vw - 24px)); background: rgba(9, 19, 30, 0.96); border: 1px solid var(--accent); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
+    #edgeModal[hidden] { display: none !important; }
+    .edge-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #0e2033; border-bottom: 1px solid var(--line); cursor: grab; touch-action: none; user-select: none; }
+    .edge-body { padding: 10px; display: flex; flex-direction: column; gap: 7px; max-height: 55vh; overflow-y: auto; }
+
+    .statusbar { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 4px 8px; background: var(--panel); border-top: 1px solid var(--line); font-size: 10px; color: var(--muted); flex-shrink: 0; }
+    .spot-pills { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+    .spot-pill { padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font-weight: 700; cursor: pointer; }
+    .spot-pill.on { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+    .spot-pill[hidden] { display: none !important; }
+
+    #toast { position: fixed; bottom: 38px; left: 50%; transform: translateX(-50%); z-index: 900; padding: 6px 12px; border-radius: 999px; background: rgba(9, 21, 34, 0.94); border: 1px solid var(--accent); color: var(--ink); font-size: 11px; pointer-events: none; opacity: 0; transition: opacity 0.2s ease; white-space: nowrap; }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="splash">
+    <canvas id="splash3dCanvas"></canvas>
+    <div class="splash-card">
+      <div class="hud-top-grid">
+        <div class="hud-chip">
+          <div class="hud-chip-title"><span class="hud-pill-led"></span><span>HUD // PREFLIGHT-GRID</span></div>
+          <div class="hud-loc-meta" id="splashClock">2026-12-30 &bull; --:--:--</div>
+        </div>
+        <div class="hud-chip">
+          <div class="hud-loc-place">Vlakfontein, Johannesburg, ZA</div>
+          <span class="hud-weather-pill">v3.4.6 &bull; Sheet DTF Ready</span>
+        </div>
+      </div>
+
+      <div class="splash-hero">
+        <span class="hud-bracket tl"></span>
+        <span class="hud-bracket tr"></span>
+        <span class="hud-bracket bl"></span>
+        <span class="hud-bracket br"></span>
+        <div class="hud-kicker">PREFLIGHT ARTWORK ENGINE</div>
+        <div class="splash-title">PF STUDIO<sup>TM</sup></div>
+        <div class="splash-ver-row">
+          <span class="splash-ver">v3.4.6</span>
+          <span class="splash-sub">UNIFIED GCR-UCR &amp; TIFF MATRIX</span>
+        </div>
+      </div>
+
+      <div class="hud-boot-box">
+        <div class="splash-prog-meta"><span id="splashStatus">BOOTING PFENGINE v3.4.6...</span><span id="splashPct">11%</span></div>
+        <div class="splash-bar"><i id="splashFill"></i></div>
+        <div class="hud-boot-sub"><span id="splashEta">3.6s left</span><span id="splashTouch">512&times;512 &bull; Sobel Matte</span></div>
+      </div>
+
+      <div class="splash-foot"><span id="splashStore">PWA: standalone</span><span id="splashState">3D RAF: Auto-Boot</span></div>
+    </div>
+    <div class="splash-copyright" id="splashCopyright">&copy;2026 - 2027 by Albert Bokaba</div>
+  </div>
+
+  <script>
+    (function () {
+      const splash = document.getElementById("splash");
+      const clockEl = document.getElementById("splashClock");
+      const pctEl = document.getElementById("splashPct");
+      const fillEl = document.getElementById("splashFill");
+      const etaEl = document.getElementById("splashEta");
+      const stateEl = document.getElementById("splashState");
+      const canvas3d = document.getElementById("splash3dCanvas");
+
+      let dismissed = false;
+      let rafId = 0;
+      const startMs = performance.now();
+      const durationMs = 3600;
+
+      const beams = [
+        { color: "0, 229, 255", speed: 1.0, phase: 0.0, yBase: 0.35 },
+        { color: "251, 191, 36", speed: 0.78, phase: 1.9, yBase: 0.52 },
+        { color: "56, 189, 248", speed: 1.22, phase: 3.7, yBase: 0.68 }
+      ];
+
+      let clockIv = 0;
+      function dismiss() {
+        if (dismissed) return;
+        dismissed = true;
+        if (clockIv) { clearInterval(clockIv); clockIv = 0; }
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        if (splash) splash.classList.add("hidden");
+      }
+
+      function updateClock() {
+        if (dismissed || !clockEl) return;
+        try {
+          const now = new Date();
+          clockEl.textContent = `${now.toISOString().slice(0, 10)} • ${now.toLocaleTimeString("en-ZA", { hour12: false })}`;
+        } catch (_) {}
+      }
+      updateClock();
+      clockIv = setInterval(updateClock, 1000);
+
+      let ctx3d = null, cw = 0, ch = 0, dpr = 1;
+      try { ctx3d = canvas3d && canvas3d.getContext ? canvas3d.getContext("2d") : null; } catch (_) { ctx3d = null; }
+
+      function resize3d() {
+        if (!canvas3d || !ctx3d) return;
+        try {
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const rect = canvas3d.getBoundingClientRect();
+          cw = Math.max(1, Math.round(rect.width || window.innerWidth || 360));
+          ch = Math.max(1, Math.round(rect.height || window.innerHeight || 640));
+          canvas3d.width = Math.round(cw * dpr);
+          canvas3d.height = Math.round(ch * dpr);
+          ctx3d.setTransform(dpr, 0, 0, dpr, 0, 0);
+        } catch (_) {}
+      }
+      resize3d();
+      window.addEventListener("resize", resize3d, { passive: true });
+      window.addEventListener("orientationchange", () => { resize3d(); requestAnimationFrame(resize3d); }, { passive: true });
+
+      function project3d(x, y, z, fov, cx, cy) {
+        const scale = fov / Math.max(60, z + fov);
+        return { sx: cx + x * scale, sy: cy + y * scale };
+      }
+
+      function render3dFrame(now) {
+        if (dismissed) return;
+        try {
+          const elapsed = now - startMs;
+          const ratio = Math.min(1, elapsed / durationMs);
+          const pct = Math.min(100, Math.round(11 + ratio * 89));
+          if (pctEl) pctEl.textContent = `${pct}%`;
+          if (fillEl) fillEl.style.width = `${pct}%`;
+          if (etaEl) etaEl.textContent = `${Math.max(0, (durationMs - elapsed) / 1000).toFixed(1)}s left`;
+
+          if (ctx3d && cw && ch) {
+            ctx3d.clearRect(0, 0, cw, ch);
+            const t = elapsed * 0.001;
+            const cx = cw * 0.5, cy = ch * 0.52, fov = Math.min(cw, ch) * 0.72;
+            const yaw = Math.sin(t * 0.35) * 0.26;
+            const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+            const gridSpan = 520, step = 52, zScroll = (t * 95) % step;
+            ctx3d.lineWidth = 1;
+            for (let z = 20; z < 780; z += step) {
+              const zz = z - zScroll;
+              const alpha = Math.max(0, Math.min(0.32, (1 - zz / 780) * 0.32));
+              ctx3d.strokeStyle = `rgba(0, 229, 255, ${alpha.toFixed(3)})`;
+              ctx3d.beginPath();
+              for (let x = -gridSpan; x <= gridSpan; x += step) {
+                const p = project3d(x * cosY - zz * sinY, 175, x * sinY + zz * cosY, fov, cx, cy);
+                if (x === -gridSpan) ctx3d.moveTo(p.sx, p.sy); else ctx3d.lineTo(p.sx, p.sy);
+              }
+              ctx3d.stroke();
+            }
+            ctx3d.save();
+            ctx3d.globalCompositeOperation = "lighter";
+            for (const b of beams) {
+              const waveZ = ((t * 240 * b.speed + b.phase * 140) % 720) + 40;
+              ctx3d.strokeStyle = `rgba(${b.color}, 0.72)`;
+              ctx3d.lineWidth = 2;
+              ctx3d.beginPath();
+              let first = true;
+              for (let x = -gridSpan; x <= gridSpan; x += 36) {
+                const yWave = (b.yBase - 0.5) * 320 + Math.sin(x * 0.014 + t * 2.2 + b.phase) * 44;
+                const p = project3d(x * cosY - waveZ * sinY, yWave, x * sinY + waveZ * cosY, fov, cx, cy);
+                if (first) { ctx3d.moveTo(p.sx, p.sy); first = false; } else ctx3d.lineTo(p.sx, p.sy);
+              }
+              ctx3d.stroke();
+            }
+            ctx3d.restore();
+          }
+          if (elapsed >= durationMs) { if (stateEl) stateEl.textContent = "3D RAF: Ready"; dismiss(); return; }
+        } catch (_) { dismiss(); return; }
+        rafId = requestAnimationFrame(render3dFrame);
+      }
+
+      rafId = requestAnimationFrame(render3dFrame);
+      setTimeout(() => { if (stateEl) stateEl.textContent = "3D RAF: Ready"; dismiss(); }, durationMs + 1000);
+    })();
+  </script>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="pf-badge">PF</div>
+        <strong>PF Studio</strong>
+        <span class="ver-pill">v3.4.6</span>
+      </div>
+      <button type="button" class="btn icon-only" id="btnImg" aria-label="Import Artwork Image" title="Import Artwork Image" data-desc="Import Artwork Image">
+        <svg class="neon-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.5"/><path d="M5 17l5-5 3.5 3.5 2.5-2.5 3.5 4"/></svg>
+      </button>
+      <input type="file" id="fileInput" accept="image/*" hidden />
+      <button type="button" class="btn icon-only" id="btnSample" aria-label="Load Sample Artwork" title="Load Sample Artwork" data-desc="Load Sample Artwork">
+        <svg class="neon-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.4 5.2L20 10.6l-5.6 2.4L12 18.2l-2.4-5.2L4 10.6l5.6-2.4L12 3z"/></svg>
+      </button>
+      <div class="hist-pair" role="group" aria-label="Undo and Redo">
+        <button type="button" class="btn icon-only" id="btnUndo" aria-label="Undo Last Edit" title="Undo Last Edit" data-desc="Undo Last Edit">
+          <svg class="neon-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5"/><path d="M4 12h11a5 5 0 0 1 0 10h-3"/></svg>
+        </button>
+        <button type="button" class="btn icon-only" id="btnRedo" aria-label="Redo Edit" title="Redo Edit" data-desc="Redo Edit">
+          <svg class="neon-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l5 5-5 5"/><path d="M20 12H9a5 5 0 0 0 0 10h3"/></svg>
+        </button>
+      </div>
+      <div class="sep"></div>
+      <button type="button" class="btn icon-only" id="btnMaskModal" aria-label="Floating Edge & Mask Modal" title="Floating Edge & Mask Modal" data-desc="Floating Edge & Mask Modal">
+        <svg class="neon-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3.5v5.5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6.5L12 3z"/></svg>
+      </button>
+      <div class="dock-group" role="group" aria-label="Dock Position">
+        <button type="button" class="btn dock-btn" data-dock="l" aria-label="Dock Left" title="Dock Left" data-desc="Dock Left">
+          <svg class="neon-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="M15 10l-2.5 2 2.5 2"/></svg>
+        </button>
+        <button type="button" class="btn dock-btn" data-dock="t" aria-label="Dock Top" title="Dock Top" data-desc="Dock Top">
+          <svg class="neon-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M10 15l2-2.5 2 2.5"/></svg>
+        </button>
+        <button type="button" class="btn dock-btn" data-dock="b" aria-label="Dock Bottom" title="Dock Bottom" data-desc="Dock Bottom">
+          <svg class="neon-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18"/><path d="M10 9l2 2.5L14 9"/></svg>
+        </button>
+        <button type="button" class="btn dock-btn active" data-dock="r" aria-label="Dock Right" title="Dock Right" data-desc="Dock Right">
+          <svg class="neon-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/><path d="M9 10l2.5 2L9 14"/></svg>
+        </button>
+        <button type="button" class="btn dock-btn" data-dock="h" aria-label="Hide Dock" title="Hide Dock" data-desc="Hide Dock">
+          <svg class="neon-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 12h8"/></svg>
+        </button>
+      </div>
+      <div class="sep"></div>
+      <button type="button" class="btn primary" id="btnTiffTop" aria-label="Export Multi-Channel TIFF Spots" title="Export Multi-Channel TIFF Spots" data-desc="Export Multi-Channel TIFF Spots">
+        <svg class="neon-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h7.5l3.5 3.5v13.5h-11V3.5z"/><path d="M12 10.5v6.5M9.5 14.5L12 17l2.5-2.5"/></svg>
+        <span>TIFF</span>
+      </button>
+      <button type="button" class="btn" id="btnPngFallback" title="Secondary fallback only — PNG cannot preserve spot channels" data-desc="Secondary PNG-32 (No Spots)">PNG-32</button>
+      <button type="button" class="btn" id="btnProj" data-desc="Save PFPROJ Manifest">PFPROJ</button>
+    </header>
+
+    <main class="workspace dock-r" id="workspace">
+      <section class="stage" id="stage">
+        <div class="stage-hud" id="stageHud">STAGE &bull; PINCH / WHEEL &bull; 512&times;512 UNIFIED WORKER</div>
+        <div class="worker-hud" id="workerHud">TILE 0/0</div>
+        <div class="canvas-stack" id="canvasStack">
+          <canvas id="mainCanvas" width="520" height="280"></canvas>
+          <canvas id="spotOverlayCanvas" width="520" height="280"></canvas>
+        </div>
+      </section>
+
+      <div class="dock-resizer" id="dockResizer"></div>
+
+      <aside class="dock-panel" id="dockPanel">
+        <div class="dock-head">
+          <span class="dock-title" id="dockTitle">DOCK: R</span>
+          <div style="display:flex;gap:4px;">
+            <button type="button" class="btn icon-only" id="btnFit" aria-label="Fit Canvas to Stage" title="Fit Canvas to Stage" data-desc="Fit Canvas to Stage">
+              <svg class="neon-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+            </button>
+            <button type="button" class="btn icon-only" id="btnCollapse" aria-label="Collapse Dock" title="Collapse Dock" data-desc="Collapse Dock">
+              <svg class="neon-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="drawer-scroll">
+          <div class="tool-grid" id="toolGrid">
+            <button type="button" class="tool-tile active" data-tool="pan" data-desc="Pan & Pinch Stage">
+              <svg class="neon-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5-2.5M21 12l-2.5-2.5M21 12l-2.5-2.5"/></svg>
+              <span>Pan</span>
+            </button>
+            <button type="button" class="tool-tile" data-tool="pick" data-desc="Eyedropper Color Pick">
+              <svg class="neon-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5l4 4-8.5 8.5H6v-4l8.5-8.5z"/><path d="M16.5 3.5l4 4"/></svg>
+              <span>Pick</span>
+            </button>
+            <button type="button" class="tool-tile" data-tool="bg" data-gotab="bg" data-desc="BG & Hole Removal">
+              <svg class="neon-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3" stroke-dasharray="3.5 2.5"/><circle cx="12" cy="12" r="3.5"/></svg>
+              <span>BG</span>
+            </button>
+            <button type="button" class="tool-tile" data-tool="mask" data-gotab="mask" data-desc="Non-Destructive Mask">
+              <svg class="neon-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3.5v5.5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6.5L12 3z"/></svg>
+              <span>Mask</span>
+            </button>
+            <button type="button" class="tool-tile" data-tool="auto" data-gotab="audit" data-desc="Unified Worker Audit">
+              <svg class="neon-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4.5 13.5H12L11 22l8.5-11.5H12L13 2z"/></svg>
+              <span>Auto</span>
+            </button>
+            <button type="button" class="tool-tile" data-tool="color" data-gotab="color" data-desc="Color & TAC Prep">
+              <svg class="neon-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><circle cx="8.8" cy="14.5" r="4"/><circle cx="15.2" cy="14.5" r="4"/></svg>
+              <span>Color</span>
+            </button>
+          </div>
+
+          <div class="tabs" id="dockTabs" role="tablist" aria-label="Dock tool tabs">
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="bg" aria-label="Background & Hole Removal" title="Background & Hole Removal" data-desc="Background & Hole Removal">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3" stroke-dasharray="3.5 2.5"/><circle cx="12" cy="12" r="4.2"/></svg>
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="mask" aria-label="Non-Destructive Mask & Defringe" title="Non-Destructive Mask & Defringe" data-desc="Non-Destructive Mask & Defringe">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3.5v5.5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6.5L12 3z"/><path d="M12 3v19" stroke-dasharray="2 2.2"/></svg>
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="audit" aria-label="Tiled Worker & Sizing Audit" title="Tiled Worker & Sizing Audit" data-desc="Tiled Worker & Sizing Audit">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><path d="M13.5 17h3l1.5-3 1.5 6 1.5-3"/></svg>
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="color" aria-label="Color Profile & TAC Prep" title="Color Profile & TAC Prep" data-desc="Color Profile & TAC Prep">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4.2"/><circle cx="8.8" cy="14.5" r="4.2"/><circle cx="15.2" cy="14.5" r="4.2"/></svg>
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="spots" aria-label="Spot Plates (W1 / W / Varnish)" title="Spot Plates (W1 / W / Varnish)" data-desc="Spot Plates (W1 / W / Varnish)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9.5L12 5l7.5 4.5L12 14 4.5 9.5z"/><path d="M4.5 14L12 18.5 19.5 14"/><circle cx="19" cy="18.5" r="1.8"/></svg>
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="proof" aria-label="Multi-Channel TIFF Proof Export" title="Multi-Channel TIFF Proof Export" data-desc="Multi-Channel TIFF Proof Export">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h7.5l3.5 3.5v13.5h-11V3.5z"/><path d="M14 3.5V7h3.5"/><path d="M12 10.5v6.5M9.2 14.5L12 17.3l2.8-2.8"/></svg>
+            </button>
+          </div>
+
+          <!-- BG TAB -->
+          <div class="tab-body" id="tab-bg">
+            <div class="sec-head">
+              <span>BG Removal</span>
+              <div class="sec-actions">
+                <button type="button" class="auto-pill-btn" data-auto-slot="bg" data-desc="Auto-Calibrate BG">Auto</button>
+                <span class="swatch" id="bgSwatch" style="background:#eef2f6;"></span>
+              </div>
+            </div>
+            <label class="ctrl">
+              <span>Target</span>
+              <select id="bgTargetMode">
+                <option value="bg" selected>Exterior BG (Flood-Fill + Holes)</option>
+                <option value="fg">Foreground (Matched Color)</option>
+              </select>
+            </label>
+            <label class="ctrl"><span class="ctrl-top"><span>Tolerance</span><span class="pill" id="lblBgTol">28</span></span><input type="range" id="bgTol" min="1" max="120" value="28" /></label>
+            <label class="chk-row"><input type="checkbox" id="chkHoles" checked /> Remove interior holes</label>
+            <label class="chk-row"><input type="checkbox" id="chkDefringe" checked /> Sobel Edge/Hair Matting</label>
+            <label class="ctrl"><span class="ctrl-top"><span>Halo Ring</span><span class="pill" id="lblRing">3</span></span><input type="range" id="haloRing" min="1" max="6" value="3" /></label>
+            <label class="ctrl"><span class="ctrl-top"><span>Hole Tol</span><span class="pill" id="lblHoleTol">67</span></span><input type="range" id="holeTol" min="10" max="150" value="67" /></label>
+            <div class="btn-row">
+              <button type="button" class="btn primary" id="btnRemoveBg" data-desc="Run Border-Seeded BG Removal">Remove BG</button>
+              <button type="button" class="btn" id="btnHolesOnly" data-desc="Clear Enclosed Holes">Holes Only</button>
+            </div>
+          </div>
+
+          <!-- MASK TAB (NON-DESTRUCTIVE BASE + EFFECTIVE ALPHA CHOKE) -->
+          <div class="tab-body" id="tab-mask" hidden>
+            <div class="sec-head">
+              <span>Non-Destructive Mask</span>
+              <div class="sec-actions">
+                <button type="button" class="auto-pill-btn" data-auto-slot="mask" data-desc="Auto-Tune Mask">Auto</button>
+                <button type="button" class="btn" id="btnOpenEdgeModal" data-desc="Float Mask Modal">Float</button>
+              </div>
+            </div>
+            <label class="ctrl"><span class="ctrl-top"><span>Choke (px)</span><span class="pill" id="lblChoke">0</span></span><input type="range" data-mask="choke" min="-4" max="6" value="0" /></label>
+            <label class="ctrl"><span class="ctrl-top"><span>Feather (px)</span><span class="pill" id="lblFeather">1</span></span><input type="range" data-mask="feather" min="0" max="12" value="1" /></label>
+            <label class="ctrl"><span class="ctrl-top"><span>Fringe Decontam %</span><span class="pill" id="lblDefringePct">55</span></span><input type="range" data-mask="defringePct" min="0" max="100" value="55" /></label>
+            <div class="btn-row">
+              <button type="button" class="btn" id="btnResetBaseMask" data-desc="Reset Mask to Base">Reset Base</button>
+              <button type="button" class="btn primary" id="btnMaskApply" data-desc="Recompute Effective Alpha">Apply Mask</button>
+            </div>
+            <div class="note-box">Stores <code>baseRgb</code> and <code>baseAlpha</code> separately so choking (-4 to +6 px) and fringe decontamination never compound alpha-rounding loss.</div>
+          </div>
+
+          <!-- AUDIT TAB -->
+          <div class="tab-body" id="tab-audit" hidden>
+            <div class="sec-head">
+              <span>Tiled Worker &amp; Sizing</span>
+              <div class="sec-actions"><button type="button" class="auto-pill-btn" data-auto-slot="audit" data-desc="Run Unified Worker Audit">Auto</button></div>
+            </div>
+            <div class="audit-row"><span class="audit-k">Tile Seam Audit</span><span class="audit-v" id="audSeam">--</span></div>
+            <div class="audit-row"><span class="audit-k">Recommended Pair</span><span class="audit-v" id="audPair">--</span></div>
+            <div class="btn-row">
+              <button type="button" class="btn" id="btnCalcPair" data-desc="Compute Pair">Calc Pair</button>
+              <button type="button" class="btn primary" id="btnRunWorkerAudit" data-desc="Unified Worker TAC Audit">Worker Audit</button>
+            </div>
+            <div class="size-grid">
+              <input type="number" id="sizeW" value="10" step="0.5" min="1" />
+              <span>&times;</span>
+              <input type="number" id="sizeH" value="5.4" step="0.5" min="1" />
+            </div>
+            <div class="btn-row">
+              <select id="sizeUnit"><option value="cm">cm</option><option value="mm">mm</option><option value="in">in</option></select>
+              <select id="sizeDpi"><option value="150">150 DPI</option><option value="300" selected>300 DPI</option><option value="600">600 DPI</option></select>
+            </div>
+            <div class="audit-row"><span class="audit-k">Required Px</span><span class="audit-v" id="audReqPx">--</span></div>
+            <div class="audit-row"><span class="audit-k">Effective DPI</span><span class="audit-v" id="audEffDpi">--</span></div>
+          </div>
+
+          <!-- COLOR TAB -->
+          <div class="tab-body" id="tab-color" hidden>
+            <div class="sec-head">
+              <span>Color Prep &amp; TAC</span>
+              <div class="sec-actions"><button type="button" class="auto-pill-btn" data-auto-slot="color" data-desc="Auto-Sync Color">Auto</button></div>
+            </div>
+            <label class="ctrl">
+              <span>Press Profile</span>
+              <select id="colorProfile">
+                <option value="dtf_sheet" selected>Sheet Transfer (DTF &middot; CMYK + W1)</option>
+                <option value="uv_rgb_w">UV Flatbed (RGB + W)</option>
+                <option value="uv_rgb_wv">UV Flatbed (RGB + W + V)</option>
+                <option value="fogra39">FOGRA39 (CMYK + W + V)</option>
+              </select>
+            </label>
+            <label class="ctrl">
+              <span>Intent</span>
+              <select id="renderIntent">
+                <option value="perceptual" selected>Perceptual + BPC</option>
+                <option value="relative">Relative Colorimetric + BPC</option>
+                <option value="saturation">Saturation (Graphics)</option>
+              </select>
+            </label>
+            <label class="ctrl"><span class="ctrl-top"><span>Sharp</span><span class="pill" id="lblSharp">0</span></span><input type="range" id="enhSharp" min="0" max="100" value="0" /></label>
+            <label class="ctrl"><span class="ctrl-top"><span>Lift</span><span class="pill" id="lblLift">0</span></span><input type="range" id="enhLift" min="0" max="100" value="0" /></label>
+            <label class="ctrl"><span class="ctrl-top"><span>Vibrance</span><span class="pill" id="lblVib">0</span></span><input type="range" id="enhVib" min="0" max="100" value="0" /></label>
+            <button type="button" class="btn primary" id="btnApplyEnh" data-desc="Apply Tiled Enhance">Apply Tiled</button>
+            <div class="audit-row"><span class="audit-k">P99 TAC</span><span class="audit-v" id="audGamut">--</span></div>
+            <div class="audit-row"><span class="audit-k">Over-Limit Px</span><span class="audit-v" id="audOver">--</span></div>
+            <div class="audit-row"><span class="audit-k">Peak TAC</span><span class="audit-v" id="audTac">--</span></div>
+          </div>
+
+          <!-- SPOTS TAB -->
+          <div class="tab-body" id="tab-spots" hidden>
+            <div class="sec-head">
+              <span>Spot Workflow</span>
+              <div class="sec-actions"><button type="button" class="auto-pill-btn" data-auto-slot="spots" data-desc="Rebuild Plates">Auto</button></div>
+            </div>
+            <label class="ctrl">
+              <span>Print Mode</span>
+              <select id="spotMode">
+                <option value="w1" selected>DTF: W1 (CMYK + Spot_W1)</option>
+                <option value="w">UV: W Only (RGB + Spot_W)</option>
+                <option value="wv">UV/Proof: W + V (Spot_W + Spot_V)</option>
+              </select>
+            </label>
+            <label class="ctrl" id="uvColorRow">
+              <span>UV Color Mode</span>
+              <select id="uvColorMode">
+                <option value="rgb" selected>RGB + Spot Channels</option>
+                <option value="cmyk">CMYK + Spot Channels</option>
+              </select>
+            </label>
+            <label class="ctrl"><span class="ctrl-top"><span>W Choke (px)</span><span class="pill" id="lblWChoke">2</span></span><input type="range" id="wChoke" min="0" max="8" value="2" /></label>
+            <div id="varnishControls">
+              <label class="ctrl"><span class="ctrl-top"><span>Varnish Gate</span><span class="pill" id="lblVGate">140</span></span><input type="range" id="vGate" min="30" max="240" value="140" /></label>
+            </div>
+            <label class="chk-row"><input type="checkbox" id="chkSpotPreview" /> Live Spot Overlay</label>
+            <div class="btn-row">
+              <button type="button" class="btn" id="btnBuildSpots" data-desc="Rebuild Spot Plates">Build Plates</button>
+              <button type="button" class="btn primary" id="btnExportSpotsTiff" data-desc="Export Multi-Channel TIFF">TIFF Spots</button>
+            </div>
+            <div class="audit-row"><span class="audit-k">Channels</span><span class="audit-v" id="spChLabel">CMYK + W1</span></div>
+            <div class="audit-row"><span class="audit-k">Spot Names</span><span class="audit-v" id="spNamesLabel">Spot_W1</span></div>
+            <div class="audit-row"><span class="audit-k">Coverage</span><span class="audit-v" id="spCov">--</span></div>
+          </div>
+
+          <!-- PROOF TAB -->
+          <div class="tab-body" id="tab-proof" hidden>
+            <div class="sec-head">
+              <span>Prepress Export</span>
+              <div class="sec-actions"><button type="button" class="auto-pill-btn" data-auto-slot="proof" data-desc="Sync Proof">Auto</button></div>
+            </div>
+            <label class="ctrl">
+              <span>Export Profile</span>
+              <select id="proofProfile">
+                <option value="dtf_sheet" selected>Sheet Transfer (DTF &middot; CMYK + W1)</option>
+                <option value="uv_rgb_w">UV Flatbed (RGB + W)</option>
+                <option value="uv_rgb_wv">UV Flatbed (RGB + W + V)</option>
+                <option value="fogra39">FOGRA39 (CMYK + W + V)</option>
+              </select>
+            </label>
+            <label class="ctrl">
+              <span>Export DPI</span>
+              <select id="exportDpi">
+                <option value="150">150 DPI</option>
+                <option value="300" selected>300 DPI</option>
+                <option value="600">600 DPI</option>
+              </select>
+            </label>
+            <div class="audit-row"><span class="audit-k">Color Space</span><span class="audit-v" id="expCs">--</span></div>
+            <div class="audit-row"><span class="audit-k">Profile</span><span class="audit-v" id="expProfile">DTF-SHEET (W1)</span></div>
+            <div class="audit-row"><span class="audit-k">Spot Map</span><span class="audit-v" id="expSpotMap">--</span></div>
+            <div class="audit-row"><span class="audit-k">TAC Check</span><span class="audit-v" id="expTacStatus">--</span></div>
+            <button type="button" class="btn primary" id="btnExportProofTiff" data-desc="Export Multi-Channel TIFF">Export Multi-Channel TIFF</button>
+            <button type="button" class="btn" id="btnExportProofPng" data-desc="Secondary PNG-32 (No Spots)">Secondary PNG-32 (No Spots)</button>
+            <div class="note-box">15-tag / 14-entry-style uncompressed TIFF IFD with valid RATIONAL XResolution/YResolution (282/283), ResolutionUnit=2 (inches), ExtraSamples, and XMP manifest.</div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="statusbar">
+      <div class="spot-pills">
+        <button type="button" class="spot-pill on" id="pillW1" data-desc="Toggle W1 Spot Overlay">W1</button>
+        <button type="button" class="spot-pill on" id="pillW" data-desc="Toggle W Spot Overlay">W</button>
+        <button type="button" class="spot-pill on" id="pillV" data-desc="Toggle Varnish V Overlay">V</button>
+        <span id="storeStat">TIFF + Spot Map</span>
+      </div>
+      <div id="histStat">U:0 R:0 &bull; 100%</div>
+    </footer>
+  </div>
+
+  <div id="edgeModal" hidden>
+    <div class="edge-head" id="edgeHead">
+      <strong>Non-Destructive Mask</strong>
+      <div style="display:flex;gap:4px;">
+        <button type="button" class="auto-pill-btn" data-auto-slot="mask" data-desc="Auto-Tune Mask">Auto</button>
+        <button type="button" class="btn" id="btnCloseEdge" data-desc="Close Modal">&times;</button>
+      </div>
+    </div>
+    <div class="edge-body">
+      <label class="ctrl"><span class="ctrl-top"><span>Choke (px)</span><span class="pill" data-mlbl="choke">0</span></span><input type="range" data-mask="choke" min="-4" max="6" value="0" /></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Feather (px)</span><span class="pill" data-mlbl="feather">1</span></span><input type="range" data-mask="feather" min="0" max="12" value="1" /></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Fringe Decontam %</span><span class="pill" data-mlbl="defringePct">55</span></span><input type="range" data-mask="defringePct" min="0" max="100" value="55" /></label>
+      <button type="button" class="btn primary" id="btnEdgeApply" data-desc="Recompute Effective Alpha">Apply Mask</button>
+    </div>
+  </div>
+
+  <div class="tab-popover" id="tabPopover" role="tooltip" aria-hidden="true"></div>
+  <div id="toast"></div>
+
+  <!-- SHARED MATH SOURCE USED BY BOTH MAIN THREAD (PFMath) AND 512x512 WEB WORKER -->
+  <script id="sharedMathSrc" type="application/javascript">
+    const PF_PROFILES = {
+      dtf_sheet: {
+        colorSpace: "CMYK + W1",
+        profileLabel: "DTF-SHEET (W1)",
+        tacLimit: 280,
+        spotMode: "w1",
+        encoding: "cmyk",
+        allowVarnish: false,
+        defaultSpotNames: ["Spot_W1"],
+        gcrStrength: 0.72, ucrStrength: 0.25, kBoost: 1.06, cMul: 0.94, mMul: 0.97, yMul: 0.96
+      },
+      uv_rgb_w: {
+        colorSpace: "RGB + W",
+        profileLabel: "UV-RGB-W",
+        tacLimit: 260,
+        spotMode: "w",
+        encoding: "rgb",
+        allowVarnish: false,
+        defaultSpotNames: ["Spot_W"],
+        gcrStrength: 0.0, ucrStrength: 0.0, kBoost: 1.0, cMul: 1.0, mMul: 1.0, yMul: 1.0
+      },
+      uv_rgb_wv: {
+        colorSpace: "RGB + W + V",
+        profileLabel: "UV-RGB-WV",
+        tacLimit: 260,
+        spotMode: "wv",
+        encoding: "rgb",
+        allowVarnish: true,
+        defaultSpotNames: ["Spot_W", "Spot_V"],
+        gcrStrength: 0.0, ucrStrength: 0.0, kBoost: 1.0, cMul: 1.0, mMul: 1.0, yMul: 1.0
+      },
+      fogra39: {
+        colorSpace: "CMYK + W + V",
+        profileLabel: "FOGRA39",
+        tacLimit: 300,
+        spotMode: "wv",
+        encoding: "cmyk",
+        allowVarnish: true,
+        defaultSpotNames: ["Spot_W", "Spot_V"],
+        gcrStrength: 0.85, ucrStrength: 0.35, kBoost: 1.05, cMul: 1.0, mMul: 1.0, yMul: 1.0
+      }
+    };
+
+    function pfSrgbToLinear(c) {
+      const n = Math.max(0, Math.min(255, c)) / 255;
+      return n <= 0.04045 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4);
+    }
+
+    function pfRgbToCmykGcr(r, g, b, profileKey, intent) {
+      const prof = PF_PROFILES[profileKey] || PF_PROFILES.dtf_sheet;
+      let rl = pfSrgbToLinear(r), gl = pfSrgbToLinear(g), bl = pfSrgbToLinear(b);
+      if (intent === "perceptual" || intent === "relative") {
+        const lift = intent === "perceptual" ? 0.015 : 0.0;
+        rl = rl * (1 - lift) + lift; gl = gl * (1 - lift) + lift; bl = bl * (1 - lift) + lift;
+      }
+      const maxC = Math.max(rl, gl, bl);
+      const kRaw = 1 - maxC;
+      if (kRaw >= 0.999) return [0, 0, 0, 255];
+      const satBoost = intent === "saturation" ? 1.08 : 1.0;
+      let c = ((1 - rl - kRaw) / (1 - kRaw)) * prof.cMul * satBoost;
+      let m = ((1 - gl - kRaw) / (1 - kRaw)) * prof.mMul * satBoost;
+      let y = ((1 - bl - kRaw) / (1 - kRaw)) * prof.yMul * satBoost;
+
+      const gcr = prof.gcrStrength || 0;
+      const ucr = prof.ucrStrength || 0;
+      const grayAmt = Math.min(c, m, y) * gcr;
+      const kSep = Math.min(1, (kRaw * (1 - gcr * 0.4) + grayAmt) * prof.kBoost);
+      const ucrFactor = Math.max(0, 1 - kSep * ucr * 0.65);
+      c = Math.max(0, (c - grayAmt * 0.85) * ucrFactor);
+      m = Math.max(0, (m - grayAmt * 0.85) * ucrFactor);
+      y = Math.max(0, (y - grayAmt * 0.85) * ucrFactor);
+
+      let kv = kSep;
+      const tacPct = (c + m + y + kv) * 100;
+      if (tacPct > prof.tacLimit) {
+        const scale = prof.tacLimit / tacPct;
+        c *= scale; m *= scale; y *= scale; kv *= scale;
+      }
+      return [
+        Math.max(0, Math.min(255, Math.round(c * 255))),
+        Math.max(0, Math.min(255, Math.round(m * 255))),
+        Math.max(0, Math.min(255, Math.round(y * 255))),
+        Math.max(0, Math.min(255, Math.round(kv * 255)))
+      ];
+    }
+
+    function pfSamplePixelTac(r, g, b, profileKey, intent) {
+      const prof = PF_PROFILES[profileKey] || PF_PROFILES.dtf_sheet;
+      if (prof.encoding === "rgb") {
+        return ((r + g + b) / (3 * 255)) * prof.tacLimit;
+      }
+      const cmyk = pfRgbToCmykGcr(r, g, b, profileKey, intent);
+      return ((cmyk[0] + cmyk[1] + cmyk[2] + cmyk[3]) / 255) * 100;
+    }
+  </script>
+
+  <script id="pfWorkerSrc" type="javascript/worker">
+    /* SHARED_MATH_INJECTED */
+    function distRGB(r1,g1,b1,r2,g2,b2){return Math.hypot(r1-r2,g1-g2,b1-b2);}
+    function morphAlpha(alpha,w,h,radius,mode){
+      const r=Math.max(0,Math.round(radius)); if(!r) return alpha.slice();
+      const tmp=new Uint8ClampedArray(alpha.length), out=new Uint8ClampedArray(alpha.length);
+      const fn=mode==="erode"?Math.min:Math.max;
+      for(let y=0;y<h;y++){const row=y*w;for(let x=0;x<w;x++){let v=alpha[row+x];for(let k=Math.max(0,x-r);k<=Math.min(w-1,x+r);k++)v=fn(v,alpha[row+k]);tmp[row+x]=v;}}
+      for(let y=0;y<h;y++){for(let x=0;x<w;x++){let v=tmp[y*w+x];for(let k=Math.max(0,y-r);k<=Math.min(h-1,y+r);k++)v=fn(v,tmp[k*w+x]);out[y*w+x]=v;}}
+      return out;
+    }
+    function blurAlpha(alpha,w,h,radius){
+      const r=Math.max(0,Math.round(radius)); if(!r) return alpha.slice();
+      const tmp=new Float32Array(alpha.length), out=new Uint8ClampedArray(alpha.length), win=r*2+1;
+      for(let y=0;y<h;y++){const row=y*w;let s=0;for(let i=-r;i<=r;i++)s+=alpha[row+Math.min(w-1,Math.max(0,i))];for(let x=0;x<w;x++){tmp[row+x]=s/win;s+=alpha[row+Math.min(w-1,x+r+1)]-alpha[row+Math.max(0,x-r)];}}
+      for(let x=0;x<w;x++){let s=0;for(let i=-r;i<=r;i++)s+=tmp[Math.min(h-1,Math.max(0,i))*w+x];for(let y=0;y<h;y++){out[y*w+x]=Math.round(s/win);s+=tmp[Math.min(h-1,y+r+1)*w+x]-tmp[Math.max(0,y-r)*w+x];}}
+      return out;
+    }
+    function computeSobelEdges(rgba,w,h){
+      const n=w*h, luma=new Float32Array(n), edge=new Float32Array(n);
+      for(let i=0;i<n;i++){const p=i*4; luma[i]=0.299*rgba[p]+0.587*rgba[p+1]+0.114*rgba[p+2];}
+      let maxG=1;
+      for(let y=1;y<h-1;y++){
+        const row=y*w;
+        for(let x=1;x<w-1;x++){
+          const gx=-luma[row-w-1]-2*luma[row-1]-luma[row+w-1]+luma[row-w+1]+2*luma[row+1]+luma[row+w+1];
+          const gy=-luma[row-w-1]-2*luma[row-w]-luma[row-w+1]+luma[row+w-1]+2*luma[row+w]+luma[row+w+1];
+          const g=Math.hypot(gx,gy); edge[row+x]=g; if(g>maxG) maxG=g;
+        }
+      }
+      for(let i=0;i<n;i++) edge[i]=Math.min(1,edge[i]/maxG);
+      return edge;
+    }
+    function decontaminateFringes(rgba,w,h,bg,strengthPct,tol,ringRadius){
+      const s=Math.max(0,Math.min(1,strengthPct/100)); if(s<=0) return 0;
+      const n=w*h, alphaSnap=new Uint8Array(n), edges=computeSobelEdges(rgba,w,h);
+      for(let i=0;i<n;i++) alphaSnap[i]=rgba[i*4+3];
+      const rad=Math.max(1,Math.min(6,ringRadius||3)); let fixed=0;
+      for(let y=0;y<h;y++){for(let x=0;x<w;x++){
+        const idx=y*w+x, a=alphaSnap[idx]; if(!a) continue;
+        let minNb=255, fgR=0, fgG=0, fgB=0, cnt=0;
+        for(let ny=Math.max(0,y-rad);ny<=Math.min(h-1,y+rad);ny++){for(let nx=Math.max(0,x-rad);nx<=Math.min(w-1,x+rad);nx++){
+          const ni=ny*w+nx, na=alphaSnap[ni]; if(na<minNb) minNb=na;
+          if(na>225){const np=ni*4; fgR+=rgba[np]; fgG+=rgba[np+1]; fgB+=rgba[np+2]; cnt++;}
+        }}
+        const g=edges[idx];
+        if(minNb>=110 && a>=245 && g<0.18) continue;
+        const p=idx*4, r=rgba[p], gCh=rgba[p+1], b=rgba[p+2];
+        const an=Math.max(0.16,a/255);
+        const unR=(r-(1-an)*bg[0])/an, unG=(gCh-(1-an)*bg[1])/an, unB=(b-(1-an)*bg[2])/an;
+        const ew=Math.min(1,0.35+g*0.95);
+        rgba[p]=Math.max(0,Math.min(255,Math.round(r*(1-s*ew)+unR*s*ew)));
+        rgba[p+1]=Math.max(0,Math.min(255,Math.round(gCh*(1-s*ew)+unG*s*ew)));
+        rgba[p+2]=Math.max(0,Math.min(255,Math.round(b*(1-s*ew)+unB*s*ew)));
+        const dBg=distRGB(r,gCh,b,bg[0],bg[1],bg[2]);
+        const dFg=distRGB(r,gCh,b,cnt?fgR/cnt:r,cnt?fgG/cnt:gCh,cnt?fgB/cnt:b);
+        if(dBg<Math.max(tol*1.85,54)&&dBg<dFg*0.92&&a<242){
+          const estA=dBg/Math.max(1,dBg+dFg);
+          const softFactor=(1-g*0.45)*s*0.72*(1-estA);
+          rgba[p+3]=Math.min(a,Math.round(a*Math.max(0,1-softFactor)));
+          fixed++;
+        }
+      }}
+      return fixed;
+    }
+    function detectBorderBg(rgba,w,h,fallbackBg){
+      const samples=[];
+      const pushSample=(idx)=>{ const p=idx*4; if(rgba[p+3]>32) samples.push([rgba[p],rgba[p+1],rgba[p+2]]); };
+      for(let x=0;x<w;x++){ pushSample(x); if(h>1) pushSample((h-1)*w+x); }
+      for(let y=1;y<h-1;y++){ pushSample(y*w); if(w>1) pushSample(y*w+w-1); }
+      if(!samples.length) return [fallbackBg[0],fallbackBg[1],fallbackBg[2]];
+      const buckets=new Map();
+      for(const [r,g,b] of samples){
+        const key=`${r>>4},${g>>4},${b>>4}`;
+        let entry=buckets.get(key);
+        if(!entry){ entry={count:0,r:0,g:0,b:0}; buckets.set(key,entry); }
+        entry.count++; entry.r+=r; entry.g+=g; entry.b+=b;
+      }
+      let best=null;
+      for(const entry of buckets.values()){ if(!best||entry.count>best.count) best=entry; }
+      return best ? [Math.round(best.r/best.count),Math.round(best.g/best.count),Math.round(best.b/best.count)] : [fallbackBg[0],fallbackBg[1],fallbackBg[2]];
+    }
+    function removeBgExterior(rgba,w,h,bg,tol,defringe,ringRadius){
+      const n=w*h, vis=new Uint8Array(n), q=new Int32Array(n); let head=0, tail=0, cleared=0;
+      const hit=(i)=>{const p=i*4;return rgba[p+3]>0&&distRGB(rgba[p],rgba[p+1],rgba[p+2],bg[0],bg[1],bg[2])<=tol;};
+      for(let x=0;x<w;x++){for(const i of [x,(h-1)*w+x])if(hit(i)&&!vis[i]){vis[i]=1;q[tail++]=i;}}
+      for(let y=0;y<h;y++){for(const i of [y*w,y*w+w-1])if(hit(i)&&!vis[i]){vis[i]=1;q[tail++]=i;}}
+      while(head<tail){const i=q[head++],x=i%w,y=(i/w)|0;rgba[i*4+3]=0;cleared++;
+        if(x>0&&!vis[i-1]&&hit(i-1)){vis[i-1]=1;q[tail++]=i-1;}
+        if(x<w-1&&!vis[i+1]&&hit(i+1)){vis[i+1]=1;q[tail++]=i+1;}
+        if(y>0&&!vis[i-w]&&hit(i-w)){vis[i-w]=1;q[tail++]=i-w;}
+        if(y<h-1&&!vis[i+w]&&hit(i+w)){vis[i+w]=1;q[tail++]=i+w;}
+      }
+      return {cleared, unmatted: defringe?decontaminateFringes(rgba,w,h,bg,55,tol,ringRadius):0};
+    }
+    function removeEnclosedHoles(rgba,w,h,bg,holeTol){
+      const n=w*h, vis=new Uint8Array(n), q=new Int32Array(n); let cleared=0;
+      const near=(i)=>{const p=i*4;return rgba[p+3]>20&&distRGB(rgba[p],rgba[p+1],rgba[p+2],bg[0],bg[1],bg[2])<=holeTol;};
+      for(let i=0;i<n;i++){
+        if(vis[i]||!near(i)) continue;
+        let head=0, tail=0, edge=false; vis[i]=1; q[tail++]=i;
+        while(head<tail){const cur=q[head++],x=cur%w,y=(cur/w)|0;if(!x||!y||x===w-1||y===h-1)edge=true;
+          if(x>0&&!vis[cur-1]&&near(cur-1)){vis[cur-1]=1;q[tail++]=cur-1;}
+          if(x<w-1&&!vis[cur+1]&&near(cur+1)){vis[cur+1]=1;q[tail++]=cur+1;}
+          if(y>0&&!vis[cur-w]&&near(cur-w)){vis[cur-w]=1;q[tail++]=cur-w;}
+          if(y<h-1&&!vis[cur+w]&&near(cur+w)){vis[cur+w]=1;q[tail++]=cur+w;}
+        }
+        if(!edge){for(let k=0;k<tail;k++)rgba[q[k]*4+3]=0;cleared+=tail;}
+      }
+      return cleared;
+    }
+    self.onmessage=(e)=>{
+      const {jobId,op,buffer,w,h,bg,params}=e.data;
+      const rgba=new Uint8ClampedArray(buffer); let stats={};
+      if(op==="bg"){
+        const mode=(params&&params.targetMode)==="fg"?"fg":"bg";
+        const borderBg=detectBorderBg(rgba,w,h,bg||[238,242,246]);
+        if(mode==="fg"){
+          const fgColor=(params&&Array.isArray(params.fgColor))?params.fgColor:(bg||[16,27,39]);
+          let cleared=0;
+          for(let i=0;i<w*h;i++){const p=i*4;if(rgba[p+3]>0&&distRGB(rgba[p],rgba[p+1],rgba[p+2],fgColor[0],fgColor[1],fgColor[2])<=params.tol){rgba[p+3]=0;cleared++;}}
+          const unmatted=params.defringe?decontaminateFringes(rgba,w,h,fgColor,35,params.tol,params.ringRadius):0;
+          stats={cleared,holes:0,unmatted,mode,detectedBg:borderBg};
+        } else {
+          const r=removeBgExterior(rgba,w,h,borderBg,params.tol,params.defringe,params.ringRadius);
+          const holes=params.holes?removeEnclosedHoles(rgba,w,h,borderBg,params.holeTol):0;
+          stats={cleared:r.cleared,holes,unmatted:r.unmatted,mode,detectedBg:borderBg};
+        }
+      } else if(op==="holes"){
+        const borderBg=detectBorderBg(rgba,w,h,bg||[238,242,246]);
+        stats={holes:removeEnclosedHoles(rgba,w,h,borderBg,params.holeTol),detectedBg:borderBg};
+      } else if(op==="mask"){
+        let a=new Uint8ClampedArray(w*h); for(let i=0;i<w*h;i++)a[i]=rgba[i*4+3];
+        const choke=params.choke||0;
+        if(choke>0) a=morphAlpha(a,w,h,choke,"erode");
+        else if(choke<0) a=morphAlpha(a,w,h,Math.abs(choke),"dilate");
+        if(params.feather>0){const s=blurAlpha(a,w,h,params.feather);for(let i=0;i<a.length;i++)a[i]=Math.min(a[i],s[i]);}
+        for(let i=0;i<w*h;i++)rgba[i*4+3]=a[i];
+        stats={unmatted:params.defringePct>0?decontaminateFringes(rgba,w,h,bg,params.defringePct,36,params.ringRadius||3):0};
+      } else if(op==="enhance"){
+        const sa=(params.sharp||0)/100*1.3, la=(params.lift||0)/100, va=(params.vib||0)/100;
+        const src=new Uint8ClampedArray(rgba);
+        for(let y=1;y<h-1;y++){for(let x=1;x<w-1;x++){const p=(y*w+x)*4;if(src[p+3]<20)continue;
+          for(let c=0;c<3;c++){
+            const avg=(src[p-4+c]+src[p+4+c]+src[p-w*4+c]+src[p+w*4+c])*0.25;
+            let v=src[p+c]+(src[p+c]-avg)*sa;
+            const vn=Math.max(0,Math.min(255,v))/255;
+            v=(vn+la*0.35*(1-vn)*(1-vn))*255;
+            rgba[p+c]=Math.max(0,Math.min(255,Math.round(v)));
+          }
+          if(va>0){const r=rgba[p],g=rgba[p+1],b=rgba[p+2],avg=(r+g+b)/3,amt=va*0.5;
+            rgba[p]=Math.max(0,Math.min(255,Math.round(r+(r-avg)*amt)));
+            rgba[p+1]=Math.max(0,Math.min(255,Math.round(g+(g-avg)*amt)));
+            rgba[p+2]=Math.max(0,Math.min(255,Math.round(b+(b-avg)*amt)));
+          }
+        }}
+      } else if(op==="audit"){
+        const profKey=params.profile||"dtf_sheet", intent=params.intent||"perceptual", limit=(PF_PROFILES[profKey]||PF_PROFILES.dtf_sheet).tacLimit;
+        let sampled=0, over=0, peak=0, sum=0;
+        const vals=[];
+        for(let i=0;i<w*h;i++){const p=i*4;if(rgba[p+3]<25)continue;
+          const tac=pfSamplePixelTac(rgba[p],rgba[p+1],rgba[p+2],profKey,intent);
+          vals.push(tac); sum+=tac; if(tac>peak)peak=tac; if(tac>limit)over++; sampled++;
+        }
+        vals.sort((a,b)=>a-b);
+        const p99=vals.length?vals[Math.min(vals.length-1,Math.floor(vals.length*0.99))]:0;
+        stats={sampled,over,peak,p99,mean:sampled?sum/sampled:0,limit};
+      }
+      self.postMessage({jobId,buffer:rgba.buffer,stats},[rgba.buffer]);
+    };
+  </script>
+
+  <script>
+    /* Evaluate shared math in global scope so both main thread and worker use identical GCR/UCR & TAC logic */
+    (function () {
+      const el = document.getElementById("sharedMathSrc");
+      if (el && el.textContent) {
+        (0, eval)(el.textContent);
+      }
+    })();
+  </script>
+
+  <script>
+  (function () {
+    "use strict";
+
+    const $ = (id) => document.getElementById(id);
+    const on = (elOrId, ev, fn, opts) => {
+      const el = typeof elOrId === "string" ? $(elOrId) : elOrId;
+      if (el && typeof el.addEventListener === "function") el.addEventListener(ev, fn, opts);
+    };
+    const setText = (elOrId, txt) => {
+      const el = typeof elOrId === "string" ? $(elOrId) : elOrId;
+      if (el) el.textContent = txt;
+    };
+
+    const PROFILES = window.PF_PROFILES || {
+      dtf_sheet: { colorSpace: "CMYK + W1", profileLabel: "DTF-SHEET (W1)", tacLimit: 280, spotMode: "w1", encoding: "cmyk", allowVarnish: false, defaultSpotNames: ["Spot_W1"] },
+      uv_rgb_w: { colorSpace: "RGB + W", profileLabel: "UV-RGB-W", tacLimit: 260, spotMode: "w", encoding: "rgb", allowVarnish: false, defaultSpotNames: ["Spot_W"] },
+      uv_rgb_wv: { colorSpace: "RGB + W + V", profileLabel: "UV-RGB-WV", tacLimit: 260, spotMode: "wv", encoding: "rgb", allowVarnish: true, defaultSpotNames: ["Spot_W", "Spot_V"] },
+      fogra39: { colorSpace: "CMYK + W + V", profileLabel: "FOGRA39", tacLimit: 300, spotMode: "wv", encoding: "cmyk", allowVarnish: true, defaultSpotNames: ["Spot_W", "Spot_V"] }
+    };
+
+    const state = { profile: "dtf_sheet", activeTab: "bg" };
+    function getActiveProfile() { return PROFILES[state.profile] || PROFILES.dtf_sheet; }
+
+    function syncProfileSelectors(key) {
+      const validKey = PROFILES[key] ? key : "dtf_sheet";
+      state.profile = validKey;
+      const prof = PROFILES[validKey];
+      if ($("colorProfile") && $("colorProfile").value !== validKey) $("colorProfile").value = validKey;
+      if ($("proofProfile") && $("proofProfile").value !== validKey) $("proofProfile").value = validKey;
+      if ($("spotMode")) $("spotMode").value = prof.spotMode;
+      if ($("uvColorMode")) $("uvColorMode").value = prof.encoding;
+    }
+
+    const PFMath = {
+      rgbToCmykManaged(r, g, b, profileKey, intent) {
+        return window.pfRgbToCmykGcr(r, g, b, profileKey, intent);
+      },
+      sampleTac(r, g, b, profileKey, intent) {
+        return window.pfSamplePixelTac(r, g, b, profileKey, intent);
+      },
+      erodeMask(alpha, w, h, rad) {
+        const r = Math.max(0, Math.round(rad));
+        if (!r) return alpha.slice();
+        const tmp = new Uint8Array(alpha.length), out = new Uint8Array(alpha.length);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          let v = 255;
+          for (let k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++) if (alpha[y * w + k] < v) v = alpha[y * w + k];
+          tmp[y * w + x] = v;
+        }
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          let v = 255;
+          for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) if (tmp[k * w + x] < v) v = tmp[k * w + x];
+          out[y * w + x] = v;
+        }
+        return out;
+      },
+      buildSpotPlates(rgba, w, h, mode, wChoke, vGate, allowVarnish = false) {
+        const n = w * h, alpha = new Uint8Array(n);
+        for (let i = 0; i < n; i++) alpha[i] = rgba[i * 4 + 3];
+        const chokedW = this.erodeMask(alpha, w, h, wChoke);
+        const w1 = mode === "w1" ? chokedW : null;
+        const wSpot = mode !== "w1" ? chokedW : null;
+        let varnish = null;
+        if (allowVarnish && mode === "wv" && wSpot) {
+          varnish = new Uint8Array(n);
+          for (let i = 0; i < n; i++) {
+            const p = i * 4, luma = 0.299 * rgba[p] + 0.587 * rgba[p + 1] + 0.114 * rgba[p + 2];
+            varnish[i] = (wSpot[i] > 20 && luma >= vGate) ? wSpot[i] : 0;
+          }
+        }
+        return { alpha, w1, wSpot, varnish };
+      },
+      /* 15-tag / 14-entry-style uncompressed TIFF IFD with valid RATIONAL XResolution/YResolution (282/283), ResolutionUnit=2, ExtraSamples, XMP */
+      buildTiffBuffer(planes, w, h, dpi, photometric, extraCount, spotNames, profileName) {
+        const samples = planes.length, pixelCount = w * h, pixelBytes = pixelCount * samples;
+        const bps = new Array(samples).fill(8);
+        const extraTypes = new Array(extraCount).fill(2);
+        const xmpStr = `<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>`
+          + `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">`
+          + `<rdf:Description xmlns:pf="urn:preflight-studio:spots:1.0" pf:profile="${profileName}" pf:dpi="${dpi}" pf:unit="inch" pf:spots="${spotNames.join(",")}"/>`
+          + `</rdf:RDF></x:xmpmeta><?xpacket end="w"?>`;
+        const xmpBytes = new TextEncoder().encode(xmpStr);
+        const tagCount = extraCount > 0 ? 15 : 14;
+        let dataCursor = 8 + 2 + tagCount * 12 + 4;
+        const writeArr = (arr, type) => { const off = dataCursor; dataCursor += arr.length * (type === 4 ? 4 : 2); return { off, arr, type }; };
+        const bpsBlob = writeArr(bps, 3);
+        const bcBlob = writeArr(new Array(h).fill(w * samples), 4);
+        const xResBlob = writeArr([Math.max(1, Math.round(dpi)), 1], 5);
+        const yResBlob = writeArr([Math.max(1, Math.round(dpi)), 1], 5);
+        const stripOffsets = [];
+        const pixelOffset = dataCursor;
+        for (let r = 0; r < h; r++) stripOffsets.push(pixelOffset + r * w * samples);
+        const soBlob = writeArr(stripOffsets, 4);
+        let extraBlob = null;
+        if (extraCount > 0) extraBlob = writeArr(extraTypes, 3);
+        const xmpOff = pixelOffset + pixelBytes;
+        const buf = new ArrayBuffer(xmpOff + xmpBytes.length);
+        const view = new DataView(buf), u8 = new Uint8Array(buf);
+        view.setUint8(0, 0x49); view.setUint8(1, 0x49); view.setUint16(2, 42, true); view.setUint32(4, 8, true);
+        const tags = [
+          [256, 4, 1, w], [257, 4, 1, h],
+          [258, 3, samples, samples === 1 ? 8 : bpsBlob.off],
+          [259, 3, 1, 1], [262, 3, 1, photometric],
+          [273, 4, h, h === 1 ? pixelOffset : soBlob.off],
+          [277, 3, 1, samples], [278, 4, 1, 1],
+          [279, 4, h, h === 1 ? w * samples : bcBlob.off],
+          [282, 5, 1, xResBlob.off], [283, 5, 1, yResBlob.off],
+          [296, 3, 1, 2], [305, 2, 19, 0], [700, 1, xmpBytes.length, xmpOff]
+        ];
+        if (extraCount > 0 && extraBlob) tags.push([338, 3, extraCount, extraCount === 1 ? 2 : extraBlob.off]);
+        tags.sort((a, b) => a[0] - b[0]);
+        view.setUint16(8, tags.length, true);
+        let pOff = 10;
+        const swBytes = new TextEncoder().encode("PreFlight Studio\0");
+        const swOff = xmpOff + xmpBytes.length;
+        const finalBuf = new ArrayBuffer(swOff + swBytes.length);
+        new Uint8Array(finalBuf).set(u8);
+        const fView = new DataView(finalBuf), fU8 = new Uint8Array(finalBuf);
+        for (const [tag, type, count, val] of tags) {
+          let resolved = val;
+          if (tag === 305) { resolved = swOff; }
+          fView.setUint16(pOff, tag, true); fView.setUint16(pOff + 2, type, true); fView.setUint32(pOff + 4, count, true);
+          if (count === 1 && type === 3) fView.setUint16(pOff + 8, resolved, true); else fView.setUint32(pOff + 8, resolved, true);
+          pOff += 12;
+        }
+        fView.setUint32(pOff, 0, true);
+        const writeShort = (b) => b.arr.forEach((v, i) => fView.setUint16(b.off + i * 2, v, true));
+        const writeLong = (b) => b.arr.forEach((v, i) => fView.setUint32(b.off + i * 4, v, true));
+        const writeRat = (b) => { for (let i = 0; i < b.arr.length; i += 2) { fView.setUint32(b.off + i * 4, b.arr[i], true); fView.setUint32(b.off + i * 4 + 4, b.arr[i + 1], true); } };
+        if (samples > 1) writeShort(bpsBlob);
+        if (h > 1) { writeLong(bcBlob); writeLong(soBlob); }
+        writeRat(xResBlob); writeRat(yResBlob);
+        if (extraBlob && extraCount > 1) writeShort(extraBlob);
+        let dst = pixelOffset;
+        for (let i = 0; i < pixelCount; i++) for (let s = 0; s < samples; s++) fU8[dst++] = planes[s][i];
+        fU8.set(xmpBytes, xmpOff);
+        fU8.set(swBytes, swOff);
+        return finalBuf;
+      }
+    };
+
+    const canvas = $("mainCanvas");
+    let ctx = null;
+    try { ctx = canvas && canvas.getContext ? canvas.getContext("2d", { willReadFrequently: true }) : null; } catch (_) { ctx = null; }
+    const overlay = $("spotOverlayCanvas");
+    let octx = null;
+    try { octx = overlay && overlay.getContext ? overlay.getContext("2d", { willReadFrequently: true }) : null; } catch (_) { octx = null; }
+    const stage = $("stage"), stack = $("canvasStack"), workspace = $("workspace"), workerHud = $("workerHud"), toastEl = $("toast"), popoverEl = $("tabPopover");
+
+    /* Non-destructive base buffers */
+    let baseRgb = null, baseAlpha = null, baseW = 0, baseH = 0;
+    let targetBg = [238, 242, 246], pickedFg = [16, 27, 39];
+    let undoStack = [], redoStack = [], zoom = 1, panX = 0, panY = 0, activeTool = "pan", workerBusy = false;
+    let lastPlates = null, pfWorker = null, jobId = 0, workerInitStarted = false;
+    const jobMap = new Map();
+
+    function captureBaseFromCanvas() {
+      if (!ctx || !canvas) return;
+      const w = canvas.width, h = canvas.height, n = w * h;
+      const img = ctx.getImageData(0, 0, w, h).data;
+      baseRgb = new Uint8ClampedArray(n * 3);
+      baseAlpha = new Uint8ClampedArray(n);
+      baseW = w; baseH = h;
+      for (let i = 0; i < n; i++) {
+        baseRgb[i * 3] = img[i * 4]; baseRgb[i * 3 + 1] = img[i * 4 + 1]; baseRgb[i * 3 + 2] = img[i * 4 + 2];
+        baseAlpha[i] = img[i * 4 + 3];
+      }
+    }
+
+    /* 3000ms non-blocking tooltip popover */
+    const POPOVER_TIMEOUT_MS = 3000;
+    let popoverAutoTimer = 0, popoverLongTimer = 0;
+    function hidePopover() {
+      if (popoverAutoTimer) { clearTimeout(popoverAutoTimer); popoverAutoTimer = 0; }
+      if (popoverLongTimer) { clearTimeout(popoverLongTimer); popoverLongTimer = 0; }
+      if (popoverEl) { popoverEl.classList.remove("show"); popoverEl.setAttribute("aria-hidden", "true"); }
+    }
+    function showPopoverFor(el) {
+      if (!popoverEl || !el) return;
+      const desc = el.dataset.desc || el.getAttribute("aria-label") || el.getAttribute("title") || "";
+      if (!desc) return;
+      hidePopover();
+      popoverEl.textContent = desc;
+      const r = el.getBoundingClientRect(), popW = Math.min(240, window.innerWidth - 24);
+      let left = Math.max(12, Math.min(window.innerWidth - popW - 12, r.left + r.width / 2 - popW / 2));
+      let top = r.bottom + 6;
+      if (top + 38 > window.innerHeight) top = Math.max(12, r.top - 40);
+      popoverEl.style.left = `${Math.round(left)}px`; popoverEl.style.top = `${Math.round(top)}px`;
+      popoverEl.setAttribute("aria-hidden", "false"); popoverEl.classList.add("show");
+      popoverAutoTimer = setTimeout(hidePopover, POPOVER_TIMEOUT_MS);
+    }
+
+    function setTab(tabKey) {
+      hidePopover();
+      const valid = ["bg", "mask", "audit", "color", "spots", "proof"].includes(tabKey) ? tabKey : "bg";
+      state.activeTab = valid;
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        const sel = b.dataset.tab === valid;
+        b.classList.toggle("active", sel); b.setAttribute("aria-selected", sel ? "true" : "false");
+      });
+      document.querySelectorAll(".tab-body").forEach((p) => { p.hidden = p.id !== "tab-" + valid; });
+    }
+
+    function toast(msg) {
+      if (!toastEl) return;
+      toastEl.textContent = msg; toastEl.classList.add("show");
+      clearTimeout(toastEl._t); toastEl._t = setTimeout(() => toastEl.classList.remove("show"), 1900);
+    }
+
+    function updateHist() { setText("histStat", `U:${undoStack.length} R:${redoStack.length} • ${Math.round(zoom * 100)}%`); }
+    function pushUndo() {
+      if (!ctx || !canvas) return;
+      try {
+        if (undoStack.length > 20) undoStack.shift();
+        undoStack.push({
+          img: ctx.getImageData(0, 0, canvas.width, canvas.height),
+          baseRgb: baseRgb ? baseRgb.slice() : null,
+          baseAlpha: baseAlpha ? baseAlpha.slice() : null,
+          baseW, baseH
+        });
+        redoStack = []; updateHist();
+      } catch (_) {}
+    }
+
+    function applyTransform() { if (stack) stack.style.transform = `translate(${panX}px,${panY}px) scale(${zoom})`; updateHist(); }
+    function fitCanvas() {
+      if (!stage || !canvas) return;
+      try {
+        const r = stage.getBoundingClientRect(); if (!r.width || !r.height) return;
+        zoom = Math.max(0.15, Math.min(4, Math.min((r.width - 24) / canvas.width, (r.height - 24) / canvas.height)));
+        panX = 0; panY = 0; applyTransform();
+      } catch (_) {}
+    }
+    function syncOverlaySize() { if (overlay && canvas) { overlay.width = canvas.width; overlay.height = canvas.height; } }
+
+    function initWorkerDeferred() {
+      if (workerInitStarted || pfWorker) return;
+      workerInitStarted = true;
+      try {
+        const mathSrc = $("sharedMathSrc") ? $("sharedMathSrc").textContent : "";
+        const workerSrc = ($("pfWorkerSrc") ? $("pfWorkerSrc").textContent : "").replace("/* SHARED_MATH_INJECTED */", mathSrc);
+        if (!workerSrc || typeof Worker === "undefined") return;
+        const blob = new Blob([workerSrc], { type: "application/javascript" });
+        const url = URL.createObjectURL(blob);
+        pfWorker = new Worker(url);
+        setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 1500);
+        pfWorker.onmessage = (e) => {
+          const data = e && e.data; if (!data) return;
+          const cb = jobMap.get(data.jobId);
+          if (cb) { jobMap.delete(data.jobId); cb(new Uint8ClampedArray(data.buffer), data.stats || {}); }
+        };
+        pfWorker.onerror = () => { pfWorker = null; workerBusy = false; jobMap.clear(); if (workerHud) workerHud.classList.remove("active"); };
+      } catch (_) { pfWorker = null; }
+    }
+
+    function runTile(op, rgba, w, h, params) {
+      initWorkerDeferred();
+      return new Promise((res) => {
+        if (!pfWorker) return res({ rgba, stats: {} });
+        const id = ++jobId, copy = new Uint8ClampedArray(rgba);
+        const timer = setTimeout(() => { if (jobMap.has(id)) { jobMap.delete(id); res({ rgba: copy, stats: {} }); } }, 8000);
+        jobMap.set(id, (out, stats) => { clearTimeout(timer); res({ rgba: out, stats }); });
+        try { pfWorker.postMessage({ jobId: id, op, buffer: copy.buffer, w, h, bg: targetBg, params }, [copy.buffer]); }
+        catch (_) { clearTimeout(timer); jobMap.delete(id); res({ rgba: copy, stats: {} }); }
+      });
+    }
+
+    function getSpotNames() {
+      const prof = getActiveProfile();
+      if (state.profile === "dtf_sheet" || prof.spotMode === "w1") return ["Spot_W1"];
+      return prof.allowVarnish && prof.spotMode === "wv" ? ["Spot_W", "Spot_V"] : ["Spot_W"];
+    }
+
+    function syncSpotModeUI() {
+      const prof = getActiveProfile();
+      const isDtf = state.profile === "dtf_sheet";
+      const hasV = Boolean(prof.allowVarnish && prof.spotMode === "wv");
+      if ($("uvColorRow")) $("uvColorRow").hidden = isDtf;
+      if ($("varnishControls")) $("varnishControls").hidden = !hasV;
+      if ($("pillW1")) $("pillW1").hidden = !isDtf;
+      if ($("pillW")) $("pillW").hidden = isDtf;
+      if ($("pillV")) $("pillV").hidden = !hasV;
+      const names = getSpotNames();
+      setText("spChLabel", prof.colorSpace); setText("spNamesLabel", names.join(", "));
+      setText("expCs", prof.colorSpace); setText("expProfile", prof.profileLabel); setText("expSpotMap", names.join(" / "));
+    }
+
+    function auditColorAndTac() {
+      if (!ctx || !canvas) return;
+      try {
+        const profKey = state.profile, prof = getActiveProfile();
+        const intent = ($("renderIntent") && $("renderIntent").value) || "perceptual";
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        const step = Math.max(1, Math.floor((canvas.width * canvas.height) / 6000));
+        let sampled = 0, overLimit = 0, peakTac = 0;
+        const tacs = [];
+        for (let i = 0; i < canvas.width * canvas.height; i += step) {
+          const p = i * 4; if (img[p + 3] < 25) continue;
+          const tac = PFMath.sampleTac(img[p], img[p + 1], img[p + 2], profKey, intent);
+          tacs.push(tac); if (tac > peakTac) peakTac = tac; if (tac > prof.tacLimit) overLimit++; sampled++;
+        }
+        tacs.sort((a, b) => a - b);
+        const p99 = tacs.length ? tacs[Math.min(tacs.length - 1, Math.floor(tacs.length * 0.99))] : 0;
+        setText("audGamut", p99.toFixed(0) + "%");
+        setText("audOver", (sampled ? (overLimit / sampled * 100).toFixed(1) : "0.0") + "%");
+        const tacEl = $("audTac");
+        if (tacEl) { tacEl.textContent = peakTac.toFixed(0) + "% / " + prof.tacLimit + "%"; tacEl.classList.toggle("warn", peakTac > prof.tacLimit); }
+        const expTac = $("expTacStatus");
+        if (expTac) { expTac.textContent = peakTac > prof.tacLimit ? "Clamped" : "OK"; expTac.classList.toggle("warn", peakTac > prof.tacLimit); }
+      } catch (_) {}
+    }
+
+    async function runUnifiedWorkerAudit() {
+      if (!ctx || !canvas || workerBusy) return;
+      workerBusy = true;
+      if (workerHud) { workerHud.classList.add("active"); workerHud.textContent = "AUDIT..."; }
+      try {
+        const W = canvas.width, H = canvas.height, full = ctx.getImageData(0, 0, W, H), tileSize = 512;
+        const profKey = state.profile, intent = ($("renderIntent") && $("renderIntent").value) || "perceptual";
+        let totalSampled = 0, totalOver = 0, peakTac = 0, maxP99 = 0;
+        for (let ty = 0; ty < H; ty += tileSize) for (let tx = 0; tx < W; tx += tileSize) {
+          const tw = Math.min(tileSize, W - tx), th = Math.min(tileSize, H - ty);
+          const sub = new Uint8ClampedArray(tw * th * 4);
+          for (let r = 0; r < th; r++) sub.set(full.data.subarray(((ty + r) * W + tx) * 4, ((ty + r) * W + tx + tw) * 4), r * tw * 4);
+          const res = await runTile("audit", sub, tw, th, { profile: profKey, intent });
+          totalSampled += res.stats.sampled || 0;
+          totalOver += res.stats.over || 0;
+          if ((res.stats.peak || 0) > peakTac) peakTac = res.stats.peak || 0;
+          if ((res.stats.p99 || 0) > maxP99) maxP99 = res.stats.p99 || 0;
+        }
+        const limit = getActiveProfile().tacLimit;
+        setText("audGamut", maxP99.toFixed(0) + "%");
+        setText("audOver", (totalSampled ? (totalOver / totalSampled * 100).toFixed(1) : "0.0") + "%");
+        const tacEl = $("audTac");
+        if (tacEl) { tacEl.textContent = peakTac.toFixed(0) + "% / " + limit + "%"; tacEl.classList.toggle("warn", peakTac > limit); }
+        setText("audPair", `P99 ${maxP99.toFixed(0)}% • Choke ${($("wChoke") && $("wChoke").value) || 2}`);
+        toast(`Worker Audit: P99 ${maxP99.toFixed(0)}% / ${limit}%`);
+      } finally {
+        if (workerHud) workerHud.classList.remove("active");
+        workerBusy = false;
+      }
+    }
+
+    function buildAndDrawSpots() {
+      if (!ctx || !canvas || !overlay || !octx) return;
+      try {
+        const prof = getActiveProfile();
+        const choke = +($("wChoke") && $("wChoke").value) || 2;
+        const gate = +($("vGate") && $("vGate").value) || 140;
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const plates = PFMath.buildSpotPlates(img.data, canvas.width, canvas.height, prof.spotMode, choke, gate, prof.allowVarnish);
+        lastPlates = plates;
+        const spotArr = plates.w1 || plates.wSpot;
+        let cov = 0;
+        for (let i = 0; i < spotArr.length; i++) if (spotArr[i] > 128) cov++;
+        setText("spCov", (cov / spotArr.length * 100).toFixed(1) + "%");
+        octx.clearRect(0, 0, overlay.width, overlay.height);
+        if (!$("chkSpotPreview") || !$("chkSpotPreview").checked) { overlay.classList.remove("show"); return; }
+        const out = octx.createImageData(overlay.width, overlay.height);
+        const showW = (prof.spotMode === "w1" && $("pillW1") && $("pillW1").classList.contains("on")) || (prof.spotMode !== "w1" && $("pillW") && $("pillW").classList.contains("on"));
+        const showV = prof.allowVarnish && prof.spotMode === "wv" && $("pillV") && $("pillV").classList.contains("on");
+        for (let i = 0; i < spotArr.length; i++) {
+          const p = i * 4;
+          if (showW && spotArr[i] > 20) { out.data[p] = 224; out.data[p + 1] = 247; out.data[p + 2] = 255; out.data[p + 3] = Math.round(spotArr[i] * 0.45); }
+          if (showV && plates.varnish && plates.varnish[i] > 20) { out.data[p] = 0; out.data[p + 1] = 229; out.data[p + 2] = 255; out.data[p + 3] = Math.max(out.data[p + 3], Math.round(plates.varnish[i] * 0.55)); }
+        }
+        octx.putImageData(out, 0, 0);
+        overlay.classList.add("show");
+      } catch (_) {}
+    }
+
+    async function processTiled(op, params, pad = 16, updateBase = true) {
+      if (!ctx || !canvas) return;
+      if (workerBusy) return toast("Worker busy");
+      workerBusy = true; pushUndo();
+      const W = canvas.width, H = canvas.height, tileSize = 512;
+      const source = (op === "mask" && baseRgb && baseAlpha && baseW === W && baseH === H)
+        ? (() => {
+            const d = new Uint8ClampedArray(W * H * 4);
+            for (let i = 0; i < W * H; i++) { d[i * 4] = baseRgb[i * 3]; d[i * 4 + 1] = baseRgb[i * 3 + 1]; d[i * 4 + 2] = baseRgb[i * 3 + 2]; d[i * 4 + 3] = baseAlpha[i]; }
+            return d;
+          })()
+        : ctx.getImageData(0, 0, W, H).data;
+      const full = new Uint8ClampedArray(source);
+      const tiles = [];
+      for (let ty = 0; ty < H; ty += tileSize) for (let tx = 0; tx < W; tx += tileSize) {
+        const sx = Math.max(0, tx - pad), sy = Math.max(0, ty - pad), ex = Math.min(W, tx + tileSize + pad), ey = Math.min(H, ty + tileSize + pad);
+        tiles.push({ tx, ty, sx, sy, tw: ex - sx, th: ey - sy });
+      }
+      if (workerHud) workerHud.classList.add("active");
+      let cleared = 0, holes = 0, unmatted = 0;
+      try {
+        for (let i = 0; i < tiles.length; i++) {
+          const t = tiles[i]; if (workerHud) workerHud.textContent = `TILE ${i + 1}/${tiles.length}`;
+          const sub = new Uint8ClampedArray(t.tw * t.th * 4);
+          for (let r = 0; r < t.th; r++) sub.set(source.subarray(((t.sy + r) * W + t.sx) * 4, ((t.sy + r) * W + t.sx + t.tw) * 4), r * t.tw * 4);
+          const res = await runTile(op, sub, t.tw, t.th, params);
+          cleared += res.stats.cleared || 0; holes += res.stats.holes || 0; unmatted += res.stats.unmatted || 0;
+          const cx0 = t.tx === 0 ? 0 : Math.min(pad, t.tw), cy0 = t.ty === 0 ? 0 : Math.min(pad, t.th);
+          const cx1 = Math.min(t.tw, t.tx + tileSize - t.sx), cy1 = Math.min(t.th, t.ty + tileSize - t.sy);
+          for (let r = cy0; r < cy1; r++) full.set(res.rgba.subarray((r * t.tw + cx0) * 4, (r * t.tw + cx1) * 4), ((t.sy + r) * W + t.sx + cx0) * 4);
+          await new Promise((r) => requestAnimationFrame(r));
+        }
+        ctx.putImageData(new ImageData(full, W, H), 0, 0);
+        if (updateBase && op !== "mask") captureBaseFromCanvas();
+        if ((op === "bg" || op === "holes") && (cleared > 0 || holes > 0)) canvas.classList.add("bg-removed");
+        let seam = 0, n = 0;
+        for (let tx = tileSize; tx < W; tx += tileSize) for (let y = 0; y < H; y += 2) { seam += Math.abs(full[(y * W + tx - 1) * 4 + 3] - full[(y * W + tx) * 4 + 3]); n++; }
+        setText("audSeam", (n ? (seam / n).toFixed(1) : "0.0") + " Δα");
+        lastPlates = null; auditColorAndTac(); buildAndDrawSpots();
+        toast(`${op.toUpperCase()} Done • Cleared:${cleared} Holes:${holes} Decontam:${unmatted}`);
+      } finally {
+        if (workerHud) workerHud.classList.remove("active");
+        workerBusy = false;
+      }
+    }
+
+    function downloadBuffer(buf, filename, mime) {
+      const url = URL.createObjectURL(new Blob([buf], { type: mime }));
+      const a = document.createElement("a"); a.href = url; a.download = filename; a.click();
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 1500);
+    }
+
+    function exportMultiChannelTiff() {
+      if (!ctx || !canvas) return;
+      const profKey = state.profile, prof = getActiveProfile();
+      const intent = ($("renderIntent") && $("renderIntent").value) || "perceptual";
+      const dpi = +($("exportDpi") && $("exportDpi").value) || +($("sizeDpi") && $("sizeDpi").value) || 300;
+      const spotNames = getSpotNames();
+      const W = canvas.width, H = canvas.height, n = W * H;
+      const img = ctx.getImageData(0, 0, W, H).data;
+      const plates = lastPlates || PFMath.buildSpotPlates(img, W, H, prof.spotMode, +($("wChoke") && $("wChoke").value) || 2, +($("vGate") && $("vGate").value) || 140, prof.allowVarnish);
+      const slug = profKey.replace(/_/g, "-");
+
+      if (prof.encoding === "cmyk") {
+        const c = new Uint8Array(n), m = new Uint8Array(n), y = new Uint8Array(n), k = new Uint8Array(n);
+        for (let i = 0; i < n; i++) {
+          const p = i * 4, cmyk = PFMath.rgbToCmykManaged(img[p], img[p + 1], img[p + 2], profKey, intent);
+          c[i] = cmyk[0]; m[i] = cmyk[1]; y[i] = cmyk[2]; k[i] = cmyk[3];
+        }
+        const planes = [c, m, y, k, plates.w1 || plates.wSpot];
+        let extra = 1;
+        if (prof.allowVarnish && plates.varnish) { planes.push(plates.varnish); extra = 2; }
+        downloadBuffer(PFMath.buildTiffBuffer(planes, W, H, dpi, 5, extra, spotNames, prof.profileLabel), `pf-studio-v346-${slug}-${dpi}dpi.tif`, "image/tiff");
+        toast(`Exported ${prof.profileLabel} @ ${dpi} DPI`);
+        return;
+      }
+
+      const r = new Uint8Array(n), g = new Uint8Array(n), b = new Uint8Array(n);
+      for (let i = 0; i < n; i++) { r[i] = img[i * 4]; g[i] = img[i * 4 + 1]; b[i] = img[i * 4 + 2]; }
+      const planes = [r, g, b, plates.wSpot];
+      let extra = 1;
+      if (prof.allowVarnish && plates.varnish) { planes.push(plates.varnish); extra = 2; }
+      downloadBuffer(PFMath.buildTiffBuffer(planes, W, H, dpi, 2, extra, spotNames, prof.profileLabel), `pf-studio-v346-${slug}-${dpi}dpi.tif`, "image/tiff");
+      toast(`Exported ${prof.profileLabel} @ ${dpi} DPI`);
+    }
+
+    function drawSample() {
+      if (!ctx || !canvas) return;
+      canvas.width = 520; canvas.height = 280; canvas.classList.remove("bg-removed"); syncOverlaySize();
+      ctx.fillStyle = "#eef2f6"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#101b27"; ctx.font = "900 72px system-ui, sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("PF STUDIO", 260, 152);
+      ctx.fillStyle = "#0891b2"; ctx.font = "700 13px system-ui, sans-serif";
+      ctx.fillText("v3.4.6 • DTF SHEET CMYK+W1 • UV RGB+W/V • FOGRA39", 260, 180);
+      captureBaseFromCanvas();
+      undoStack = []; redoStack = []; lastPlates = null;
+      syncSpotModeUI(); auditColorAndTac(); fitCanvas();
+    }
+
+    function wireAll() {
+      document.querySelectorAll("[data-dock]").forEach((b) => on(b, "click", () => {
+        if (!workspace) return;
+        workspace.classList.remove("dock-l", "dock-r", "dock-t", "dock-b", "dock-h");
+        workspace.classList.add("dock-" + b.dataset.dock);
+        document.querySelectorAll("[data-dock]").forEach((x) => x.classList.toggle("active", x === b));
+        setText("dockTitle", "DOCK: " + b.dataset.dock.toUpperCase());
+        requestAnimationFrame(fitCanvas);
+      }));
+      on("btnCollapse", "click", () => {
+        if (!workspace) return;
+        workspace.classList.add("dock-h");
+        setText("dockTitle", "DOCK: H");
+        requestAnimationFrame(fitCanvas);
+      });
+      on("btnFit", "click", fitCanvas);
+
+      on("dockTabs", "click", (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest(".tab-btn") : null;
+        if (btn && btn.dataset.tab) setTab(btn.dataset.tab);
+      });
+
+      document.querySelectorAll(".tool-tile").forEach((t) => on(t, "click", () => {
+        document.querySelectorAll(".tool-tile").forEach((x) => x.classList.remove("active"));
+        t.classList.add("active"); activeTool = t.dataset.tool || "pan";
+        if (activeTool === "auto") runUnifiedWorkerAudit();
+        if (t.dataset.gotab) setTab(t.dataset.gotab);
+      }));
+
+      document.querySelectorAll("[data-auto-slot]").forEach((btn) => on(btn, "click", (e) => {
+        e.stopPropagation();
+        if (btn.dataset.autoSlot === "mask") {
+          const b = $("btnMaskApply"); if (b) b.click();
+        } else {
+          runUnifiedWorkerAudit();
+        }
+      }));
+
+      /* Dock resizer with pointer capture */
+      const resizer = $("dockResizer");
+      let drag = null, rafId = 0;
+      if (resizer && workspace) {
+        on(resizer, "pointerdown", (e) => {
+          const mode = workspace.classList.contains("dock-l") ? "l" : workspace.classList.contains("dock-r") ? "r" : workspace.classList.contains("dock-t") ? "t" : workspace.classList.contains("dock-b") ? "b" : null;
+          if (!mode) return;
+          drag = { mode, rect: workspace.getBoundingClientRect(), x: e.clientX, y: e.clientY, pointerId: e.pointerId };
+          try { resizer.setPointerCapture(e.pointerId); } catch (_) {}
+          e.preventDefault();
+        });
+        on(resizer, "pointermove", (e) => {
+          if (!drag) return;
+          drag.x = e.clientX; drag.y = e.clientY;
+          if (rafId) return;
+          rafId = requestAnimationFrame(() => {
+            rafId = 0; if (!drag) return;
+            const { mode, rect, x, y } = drag;
+            if (mode === "r") workspace.style.setProperty("--dock-w", `${Math.round(Math.max(150, Math.min(rect.width - 120, rect.right - x)))}px`);
+            else if (mode === "l") workspace.style.setProperty("--dock-w", `${Math.round(Math.max(150, Math.min(rect.width - 120, x - rect.left)))}px`);
+            else if (mode === "b") workspace.style.setProperty("--dock-h", `${Math.round(Math.max(120, Math.min(rect.height - 100, rect.bottom - y)))}px`);
+            else if (mode === "t") workspace.style.setProperty("--dock-h", `${Math.round(Math.max(120, Math.min(rect.height - 100, y - rect.top)))}px`);
+          });
+        });
+        const endDrag = () => { if (!drag) return; try { resizer.releasePointerCapture(drag.pointerId); } catch (_) {} drag = null; requestAnimationFrame(fitCanvas); };
+        on(resizer, "pointerup", endDrag); on(resizer, "pointercancel", endDrag); on(resizer, "lostpointercapture", endDrag);
+      }
+
+      /* Stage pan & pinch */
+      const pointers = new Map();
+      let pinchStart = null, panStart = null, gRaf = 0;
+      const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+      const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+      on(stage, "pointerdown", (e) => {
+        if (activeTool === "pick" && ctx && canvas) {
+          const r = canvas.getBoundingClientRect();
+          const x = Math.floor((e.clientX - r.left) * (canvas.width / r.width));
+          const y = Math.floor((e.clientY - r.top) * (canvas.height / r.height));
+          if (x >= 0 && y >= 0 && x < canvas.width && y < canvas.height) {
+            const px = ctx.getImageData(x, y, 1, 1).data;
+            if (($("bgTargetMode") && $("bgTargetMode").value) === "fg") pickedFg = [px[0], px[1], px[2]];
+            else { targetBg = [px[0], px[1], px[2]]; if ($("bgSwatch")) $("bgSwatch").style.background = `rgb(${px[0]},${px[1]},${px[2]})`; }
+            toast(`Picked RGB(${px[0]},${px[1]},${px[2]})`);
+          }
+          return;
+        }
+        try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 2) { const [a, b] = Array.from(pointers.values()); pinchStart = { dist: Math.max(1, dist(a, b)), zoom, mid: mid(a, b), panX, panY }; panStart = null; }
+        else if (pointers.size === 1) panStart = { x: e.clientX - panX, y: e.clientY - panY };
+      });
+      on(stage, "pointermove", (e) => {
+        if (!pointers.has(e.pointerId)) return;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (gRaf) return;
+        gRaf = requestAnimationFrame(() => {
+          gRaf = 0;
+          if (pointers.size >= 2 && pinchStart) {
+            const [a, b] = Array.from(pointers.values()), m = mid(a, b);
+            zoom = Math.max(0.15, Math.min(6, pinchStart.zoom * (dist(a, b) / pinchStart.dist)));
+            panX = pinchStart.panX + (m.x - pinchStart.mid.x); panY = pinchStart.panY + (m.y - pinchStart.mid.y);
+            applyTransform();
+          } else if (pointers.size === 1 && panStart) {
+            panX = e.clientX - panStart.x; panY = e.clientY - panStart.y; applyTransform();
+          }
+        });
+      });
+      const endPtr = (e) => { pointers.delete(e.pointerId); try { stage.releasePointerCapture(e.pointerId); } catch (_) {} if (pointers.size < 2) pinchStart = null; if (pointers.size === 1) { const [o] = Array.from(pointers.values()); panStart = { x: o.x - panX, y: o.y - panY }; } else panStart = null; };
+      on(stage, "pointerup", endPtr); on(stage, "pointercancel", endPtr); on(stage, "lostpointercapture", endPtr);
+      on(stage, "wheel", (e) => { e.preventDefault(); zoom = Math.max(0.15, Math.min(6, zoom * (e.deltaY < 0 ? 1.1 : 0.9))); applyTransform(); }, { passive: false });
+
+      /* Import & history */
+      on("btnImg", "click", () => { const fi = $("fileInput"); if (fi) fi.click(); });
+      on("fileInput", "change", async (e) => {
+        const f = e.target && e.target.files && e.target.files[0]; if (!f || !canvas || !ctx) return;
+        const url = URL.createObjectURL(f);
+        try {
+          const bmp = await createImageBitmap(f);
+          const w = bmp.width, h = bmp.height;
+          canvas.width = w; canvas.height = h; canvas.classList.remove("bg-removed"); syncOverlaySize();
+          ctx.clearRect(0, 0, w, h); ctx.drawImage(bmp, 0, 0, w, h);
+          if (typeof bmp.close === "function") bmp.close();
+          captureBaseFromCanvas(); undoStack = []; redoStack = []; lastPlates = null;
+          auditColorAndTac(); buildAndDrawSpots(); fitCanvas();
+          toast(`Imported ${w}×${h}`);
+        } catch (_) { toast("Import failed"); }
+        finally { setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 1500); e.target.value = ""; }
+      });
+      on("btnSample", "click", drawSample);
+      on("btnUndo", "click", () => {
+        if (!undoStack.length || !ctx || !canvas) return;
+        redoStack.push({ img: ctx.getImageData(0, 0, canvas.width, canvas.height), baseRgb: baseRgb ? baseRgb.slice() : null, baseAlpha: baseAlpha ? baseAlpha.slice() : null, baseW, baseH });
+        const snap = undoStack.pop();
+        ctx.putImageData(snap.img, 0, 0); baseRgb = snap.baseRgb; baseAlpha = snap.baseAlpha; baseW = snap.baseW; baseH = snap.baseH;
+        auditColorAndTac(); buildAndDrawSpots(); updateHist();
+      });
+      on("btnRedo", "click", () => {
+        if (!redoStack.length || !ctx || !canvas) return;
+        undoStack.push({ img: ctx.getImageData(0, 0, canvas.width, canvas.height), baseRgb: baseRgb ? baseRgb.slice() : null, baseAlpha: baseAlpha ? baseAlpha.slice() : null, baseW, baseH });
+        const snap = redoStack.pop();
+        ctx.putImageData(snap.img, 0, 0); baseRgb = snap.baseRgb; baseAlpha = snap.baseAlpha; baseW = snap.baseW; baseH = snap.baseH;
+        auditColorAndTac(); buildAndDrawSpots(); updateHist();
+      });
+
+      /* Sliders & mask */
+      [["bgTol", "lblBgTol"], ["haloRing", "lblRing"], ["holeTol", "lblHoleTol"], ["enhSharp", "lblSharp"], ["enhLift", "lblLift"], ["enhVib", "lblVib"], ["wChoke", "lblWChoke"], ["vGate", "lblVGate"]].forEach(([id, lbl]) => {
+        on(id, "input", (e) => { setText(lbl, e.target.value); if (id === "wChoke" || id === "vGate") { lastPlates = null; buildAndDrawSpots(); } });
+      });
+      document.querySelectorAll('input[type="range"][data-mask]').forEach((inp) => on(inp, "input", (e) => {
+        const k = e.target.dataset.mask, v = e.target.value;
+        document.querySelectorAll(`[data-mask="${k}"]`).forEach((el) => { el.value = v; });
+        const lbl = $("lbl" + k[0].toUpperCase() + k.slice(1)); if (lbl) lbl.textContent = v;
+        document.querySelectorAll(`[data-mlbl="${k}"]`).forEach((el) => { el.textContent = v; });
+      }));
+
+      on("btnRemoveBg", "click", () => processTiled("bg", {
+        targetMode: ($("bgTargetMode") && $("bgTargetMode").value) || "bg",
+        fgColor: pickedFg.slice(),
+        tol: +($("bgTol") && $("bgTol").value) || 28,
+        holes: Boolean($("chkHoles") && $("chkHoles").checked),
+        holeTol: +($("holeTol") && $("holeTol").value) || 67,
+        defringe: Boolean($("chkDefringe") && $("chkDefringe").checked),
+        ringRadius: +($("haloRing") && $("haloRing").value) || 3
+      }, 16, true));
+      on("btnHolesOnly", "click", () => processTiled("holes", { holeTol: +($("holeTol") && $("holeTol").value) || 67 }, 16, true));
+      on("btnMaskApply", "click", () => {
+        const q = (k) => { const el = document.querySelector(`[data-mask="${k}"]`); return el ? +el.value : 0; };
+        processTiled("mask", { choke: q("choke"), feather: q("feather"), defringePct: q("defringePct"), ringRadius: +($("haloRing") && $("haloRing").value) || 3 }, 24, false);
+      });
+      on("btnResetBaseMask", "click", () => {
+        if (!baseRgb || !baseAlpha || !ctx || !canvas || baseW !== canvas.width || baseH !== canvas.height) return;
+        pushUndo();
+        const out = new Uint8ClampedArray(baseW * baseH * 4);
+        for (let i = 0; i < baseW * baseH; i++) { out[i * 4] = baseRgb[i * 3]; out[i * 4 + 1] = baseRgb[i * 3 + 1]; out[i * 4 + 2] = baseRgb[i * 3 + 2]; out[i * 4 + 3] = baseAlpha[i]; }
+        ctx.putImageData(new ImageData(out, baseW, baseH), 0, 0);
+        document.querySelectorAll('input[type="range"][data-mask="choke"]').forEach((el) => { el.value = 0; });
+        setText("lblChoke", "0"); document.querySelectorAll('[data-mlbl="choke"]').forEach((el) => { el.textContent = "0"; });
+        lastPlates = null; auditColorAndTac(); buildAndDrawSpots();
+        toast("Reset mask to base");
+      });
+      on("btnEdgeApply", "click", () => { const b = $("btnMaskApply"); if (b) b.click(); });
+      on("btnMaskModal", "click", () => { const m = $("edgeModal"); if (m) m.hidden = !m.hidden; });
+      on("btnOpenEdgeModal", "click", () => { const m = $("edgeModal"); if (m) m.hidden = false; });
+      on("btnCloseEdge", "click", () => { const m = $("edgeModal"); if (m) m.hidden = true; });
+      on("btnApplyEnh", "click", () => processTiled("enhance", { sharp: +($("enhSharp") && $("enhSharp").value) || 0, lift: +($("enhLift") && $("enhLift").value) || 0, vib: +($("enhVib") && $("enhVib").value) || 0 }, 8, true));
+      on("btnCalcPair", "click", () => { setText("audPair", `Tol ${($("bgTol") && $("bgTol").value) || 28} • Choke ${($("wChoke") && $("wChoke").value) || 2}`); toast("Pair computed"); });
+      on("btnRunWorkerAudit", "click", runUnifiedWorkerAudit);
+
+      const onProfileChange = (e) => { syncProfileSelectors(e.currentTarget.value); lastPlates = null; syncSpotModeUI(); auditColorAndTac(); buildAndDrawSpots(); };
+      on("colorProfile", "change", onProfileChange);
+      on("proofProfile", "change", onProfileChange);
+      on("renderIntent", "change", auditColorAndTac);
+      on("spotMode", "change", () => {
+        const v = $("spotMode") && $("spotMode").value;
+        syncProfileSelectors(v === "w1" ? "dtf_sheet" : (v === "w" ? "uv_rgb_w" : (getActiveProfile().encoding === "cmyk" ? "fogra39" : "uv_rgb_wv")));
+        lastPlates = null; syncSpotModeUI(); buildAndDrawSpots();
+      });
+      on("uvColorMode", "change", () => {
+        const v = $("uvColorMode") && $("uvColorMode").value;
+        syncProfileSelectors(v === "cmyk" ? (getActiveProfile().allowVarnish ? "fogra39" : "dtf_sheet") : (getActiveProfile().allowVarnish ? "uv_rgb_wv" : "uv_rgb_w"));
+        lastPlates = null; syncSpotModeUI(); buildAndDrawSpots();
+      });
+      on("chkSpotPreview", "change", buildAndDrawSpots);
+      on("btnBuildSpots", "click", () => { lastPlates = null; buildAndDrawSpots(); toast("Plates rebuilt"); });
+      ["pillW1", "pillW", "pillV"].forEach((id) => on(id, "click", (e) => { e.currentTarget.classList.toggle("on"); buildAndDrawSpots(); }));
+
+      ["btnTiffTop", "btnExportSpotsTiff", "btnExportProofTiff"].forEach((id) => on(id, "click", exportMultiChannelTiff));
+      on("btnExportProofPng", "click", () => { if (!canvas) return; const a = document.createElement("a"); a.download = "pf-studio-v346-fallback-NO-SPOTS.png"; a.href = canvas.toDataURL("image/png"); a.click(); toast("Secondary PNG-32 exported (no spots)"); });
+      on("btnPngFallback", "click", () => { const b = $("btnExportProofPng"); if (b) b.click(); });
+      on("btnProj", "click", () => {
+        const dpi = +($("exportDpi") && $("exportDpi").value) || 300;
+        downloadBuffer(JSON.stringify({ app: "PF Studio", version: "3.4.6", profile: state.profile, dpi, spotNames: getSpotNames() }), "pf-studio.pfproj.json", "application/json");
+      });
+
+      /* Popovers with 3000ms auto-dismiss */
+      document.querySelectorAll("[data-desc], .tab-btn, .dock-btn, .icon-only, .tool-tile").forEach((el) => {
+        on(el, "pointerenter", () => showPopoverFor(el));
+        on(el, "pointerleave", hidePopover);
+        on(el, "focus", () => showPopoverFor(el));
+        on(el, "blur", hidePopover);
+        on(el, "pointerdown", () => { popoverLongTimer = setTimeout(() => showPopoverFor(el), 450); });
+        on(el, "pointerup", () => { if (popoverLongTimer) { clearTimeout(popoverLongTimer); popoverLongTimer = 0; } });
+        on(el, "pointercancel", hidePopover);
+      });
+      document.querySelectorAll(".drawer-scroll").forEach((sc) => on(sc, "scroll", hidePopover, { passive: true }));
+    }
+
+    window.addEventListener("error", () => { const sp = $("splash"); if (sp) sp.classList.add("hidden"); workerBusy = false; jobMap.clear(); hidePopover(); });
+    window.addEventListener("unhandledrejection", () => { const sp = $("splash"); if (sp) sp.classList.add("hidden"); workerBusy = false; jobMap.clear(); hidePopover(); });
+
+    syncProfileSelectors("dtf_sheet");
+    setTab("bg");
+    drawSample();
+    wireAll();
+    const idle = window.requestIdleCallback ? (cb) => window.requestIdleCallback(cb, { timeout: 1200 }) : (cb) => setTimeout(cb, 300);
+    idle(() => { try { initWorkerDeferred(); } catch (_) {} });
+
+    let rRaf = 0;
+    on(window, "resize", () => { hidePopover(); if (rRaf) return; rRaf = requestAnimationFrame(() => { rRaf = 0; fitCanvas(); }); });
+    on(window, "orientationchange", () => { hidePopover(); setTimeout(fitCanvas, 180); });
+  })();
+  </script>
+</body>
+</html>

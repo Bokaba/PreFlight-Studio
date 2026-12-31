@@ -1,0 +1,23 @@
+{
+  "name": "PreFlight Studio v3.5.1 AI",
+  "short_name": "PF Studio",
+  "description": "DTF & UV Prepress Artwork Engine with OKLab White-Fill Classifier, localStorage AI weight inspect/reset, whole-image BG/Holes removal, and multi-channel TIFF spot export.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#060b12",
+  "theme_color": "#060b12",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
